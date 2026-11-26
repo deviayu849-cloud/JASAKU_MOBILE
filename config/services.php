@@ -62,4 +62,15 @@ return [
             : 'https://app.sandbox.midtrans.com',
     ],
 
+        'postmark' => [
+        'token' => env('POSTMARK_TOKEN'),
+    ],
+
+    'firebase' => [
+    'credentials' => env(
+        'FIREBASE_CREDENTIALS',
+        'storage/app/firebase/service-account.json'
+    ),
+],
+
 ];

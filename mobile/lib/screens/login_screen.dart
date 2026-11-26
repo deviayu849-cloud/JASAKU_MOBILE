@@ -9,6 +9,8 @@ import 'customer_dashboard.dart';
 import 'register_screen.dart';
 import 'register_technician_screen.dart';
 import 'technician_dashboard.dart';
+import 'otp_verification_screen.dart';
+import '../services/notification_service.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -64,8 +66,36 @@ class _LoginScreenState extends State<LoginScreen> {
 
     try {
       final result = await action();
+
+      // Sinkronkan FCM Token setelah login berhasil.
+      try {
+        await NotificationService.syncFcmToken();
+        debugPrint('Sinkronisasi FCM setelah login selesai.');
+      } catch (e) {
+        debugPrint('Gagal sinkronisasi FCM setelah login: $e');
+      }
+
       if (!mounted) return;
+
       _goToDashboard(result.user);
+    } on OtpRequiredException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.message),
+          backgroundColor: AppColors.warning,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => OtpVerificationScreen(
+            email: e.email,
+            initialDebugOtp: e.debugOtp,
+          ),
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
       _showError(e.toString());

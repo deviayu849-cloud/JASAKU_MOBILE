@@ -5,8 +5,10 @@ use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\CatalogController;
 use App\Http\Controllers\Api\InvoiceController;
 use App\Http\Controllers\Api\PaymentController;
+use App\Http\Controllers\Api\OtpController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\FcmTokenController;
 
 
 /*
@@ -19,6 +21,8 @@ use App\Http\Controllers\Api\NotificationController;
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/register-provider', [AuthController::class, 'registerProvider']);
+Route::post('/register/verify-otp', [OtpController::class, 'verify']);
+Route::post('/register/resend-otp', [OtpController::class, 'resend']);
 Route::post('/google-login-mobile', [AuthController::class, 'googleLoginMobile']);
 
 // Authenticated Endpoints
@@ -29,8 +33,23 @@ Route::middleware('auth:sanctum')->group(function () {
 );
 
 Route::put(
+    '/notifications/mark-all-read',
+    [NotificationController::class, 'markAllAsRead']
+);
+
+Route::delete(
+    '/notifications/clear-all',
+    [NotificationController::class, 'clearAll']
+);
+
+Route::put(
     '/notifications/{notification}/read',
     [NotificationController::class, 'markAsRead']
+);
+
+Route::delete(
+    '/notifications/{notification}',
+    [NotificationController::class, 'destroy']
 );
 
 Route::get(
@@ -39,10 +58,14 @@ Route::get(
 );
 
     // User profile and session
-    Route::get('/profile', [AuthController::class, 'profile']);
-    Route::put('/profile', [AuthController::class, 'updateProfile']);
-    Route::post('/change-password', [AuthController::class, 'changePassword']);
-    Route::post('/logout', [AuthController::class, 'logout']);
+Route::get('/profile', [AuthController::class, 'profile']);
+Route::put('/profile', [AuthController::class, 'updateProfile']);
+Route::put('/technician/status', [AuthController::class, 'updateTechnicianStatus']);
+Route::post('/change-password', [AuthController::class, 'changePassword']);
+Route::post('/logout', [AuthController::class, 'logout']);
+
+// Simpan token Firebase Cloud Messaging (FCM)
+Route::post('/fcm-token', [FcmTokenController::class, 'update']);
 
     // Catalog data
     Route::get('/services', [CatalogController::class, 'services']);
@@ -60,6 +83,11 @@ Route::get(
         [BookingController::class, 'updateStatus']
     );
 
+    Route::put(
+        '/bookings/{booking}/reschedule',
+        [BookingController::class, 'reschedule']
+    );
+
     Route::post('/bookings/{booking}/rating', [BookingController::class, 'rating']);
 
     // Invoices
@@ -72,6 +100,5 @@ Route::get(
     Route::post('/payments/{payment}/approve', [PaymentController::class, 'approve']);
     Route::post('/payments/{payment}/reject', [PaymentController::class, 'reject']);
 });
-
 
 

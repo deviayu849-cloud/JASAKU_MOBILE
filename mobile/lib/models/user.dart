@@ -31,23 +31,69 @@ class User {
 
   factory User.fromJson(Map<String, dynamic> json) {
     // Menangkap data dari relasi 'technician' jika dikirim oleh backend Laravel
-    final technician = json['technician'] is Map<String, dynamic> ? json['technician'] : {};
+    final technician = json['technician'] is Map<String, dynamic>
+        ? json['technician'] as Map<String, dynamic>
+        : null;
+
+    final phone = (technician != null &&
+            technician['phone'] != null &&
+            technician['phone'].toString().isNotEmpty)
+        ? technician['phone'].toString()
+        : (json['phone']?.toString() ?? '');
+
+    final address = (technician != null &&
+            technician['address'] != null &&
+            technician['address'].toString().isNotEmpty)
+        ? technician['address'].toString()
+        : (json['address']?.toString() ?? '');
+
+    final city = (technician != null &&
+            technician['city'] != null &&
+            technician['city'].toString().isNotEmpty)
+        ? technician['city'].toString()
+        : (json['city']?.toString() ?? '');
+
+    final postalCode = (technician != null &&
+            technician['postal_code'] != null &&
+            technician['postal_code'].toString().isNotEmpty)
+        ? technician['postal_code'].toString()
+        : (json['postal_code']?.toString() ?? '');
+
+    final specialization = (technician != null &&
+            technician['specialization'] != null &&
+            technician['specialization'].toString().isNotEmpty)
+        ? technician['specialization'].toString()
+        : (json['specialization']?.toString() ?? '');
+
+    final status = (technician != null &&
+            technician['status'] != null &&
+            technician['status'].toString().isNotEmpty)
+        ? technician['status'].toString()
+        : (json['status']?.toString() ?? '');
+
+    final description = (technician != null &&
+            technician['description'] != null &&
+            technician['description'].toString().isNotEmpty)
+        ? technician['description'].toString()
+        : (json['description']?.toString() ?? '');
+
+    final yearsExp = technician != null && technician['years_experience'] != null
+        ? int.tryParse(technician['years_experience'].toString()) ?? 0
+        : (int.tryParse((json['years_experience'] ?? 0).toString()) ?? 0);
 
     return User(
       id: json['id'] as int,
       name: json['name']?.toString() ?? '',
       email: json['email']?.toString() ?? '',
       role: json['role']?.toString() ?? 'customer',
-      phone: technician['phone']?.toString() ?? json['phone']?.toString() ?? '',
-      address: technician['address']?.toString() ?? json['address']?.toString() ?? '',
-      city: json['city']?.toString() ?? '',
-      postalCode: json['postal_code']?.toString() ?? '',
-      specialization: technician['specialization']?.toString() ?? json['specialization']?.toString() ?? '',
-      status: technician['status']?.toString() ?? json['status']?.toString() ?? '',
-
-      // Membaca deskripsi dan pengalaman dari data teknisi atau root json
-      description: technician['description']?.toString() ?? json['description']?.toString() ?? '',
-      yearsExperience: int.tryParse((technician['years_experience'] ?? json['years_experience'] ?? 0).toString()) ?? 0,
+      phone: phone,
+      address: address,
+      city: city,
+      postalCode: postalCode,
+      specialization: specialization,
+      status: status,
+      description: description,
+      yearsExperience: yearsExp,
     );
   }
 

@@ -29,9 +29,14 @@ class CatalogController extends Controller
      */
     public function technicians(Request $request): JsonResponse
     {
-        $technicians = Technician::with('ratings')
-            ->orderBy('name', 'asc')
-            ->get();
+        $query = Technician::with('ratings')->orderBy('name', 'asc');
+
+        // Customer hanya melihat teknisi yang siap bertugas (available)
+        if ($request->boolean('available_only') || $request->user()?->role === 'customer') {
+            $query->where('status', 'available');
+        }
+
+        $technicians = $query->get();
 
         return response()->json([
             'technicians' => TechnicianResource::collection($technicians),

@@ -9,6 +9,7 @@ use App\Models\Technician;
 use Illuminate\Http\Request;
 use App\Models\Notification;
 use App\Models\User;
+use App\Services\NotificationService;
 /**
  * BookingController - CRUD Management untuk Booking/Order Servis
  * 
@@ -134,7 +135,19 @@ class BookingController extends Controller
         $validated['total_price'] = $service->price;
 
         // Create booking
-        Booking::create($validated);
+        $booking = Booking::create($validated);
+
+        // Notifikasi ke teknisi jika ditugaskan
+        if ($booking->technician_id) {
+            $booking->loadMissing('customer');
+            $customerName = $booking->customer?->name ?? 'Pelanggan';
+            NotificationService::sendToTechnician(
+                $booking->technician_id,
+                'Penugasan Servis Baru',
+                "Admin telah menugaskan pesanan servis baru atas nama {$customerName} (#{$booking->id}) kepada Anda. Silakan cek detail booking.",
+                'booking'
+            );
+        }
         
         return redirect()->route('bookings.index')->with('success', 'Pemesanan berhasil dibuat');
     }
@@ -225,7 +238,18 @@ class BookingController extends Controller
         }
 
         // Update semua field booking
+        $oldTechId = $booking->technician_id;
         $booking->update($validated);
+
+        // Notifikasi ke teknisi jika baru ditugaskan atau diganti
+        if ($booking->technician_id && $booking->technician_id != $oldTechId) {
+            NotificationService::sendToTechnician(
+                $booking->technician_id,
+                'Penugasan Servis Baru',
+                'Admin telah menugaskan pesanan servis baru #' . $booking->id . ' kepada Anda. Silakan cek detail booking.',
+                'booking'
+            );
+        }
         
         return redirect()->route('bookings.show', $booking)->with('success', 'Pemesanan berhasil diperbarui');
     }

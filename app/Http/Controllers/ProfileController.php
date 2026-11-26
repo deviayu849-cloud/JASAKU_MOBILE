@@ -251,34 +251,34 @@ class ProfileController extends Controller
         // Get current user
         $user = Auth::user();
 
-        // Role-specific validation
+        // Validasi input (diubah menjadi nullable agar tidak wajib jika kosong)
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'phone' => $user->role === 'customer' ? 'required|string|max:20' : 'nullable',
-            'address' => $user->role === 'customer' ? 'required|string' : 'nullable',
-            'city' => $user->role === 'customer' ? 'nullable|string' : 'nullable',
-            'postal_code' => $user->role === 'customer' ? 'nullable|string|max:20' : 'nullable',
+            'phone' => 'nullable|string|max:20',
+            'address' => 'nullable|string',
+            'city' => 'nullable|string',
+            'postal_code' => 'nullable|string|max:20',
         ]);
 
         // Update User table (name)
         $user->update(['name' => $validated['name']]);
 
-        // Update Customer table jika customer role
+        // Update atau Buat Customer record jika role customer
         if ($user->role === 'customer') {
-            // Find customer by email (link to user)
-            $customer = \App\Models\Customer::where('email', $user->email)->first();
-            if ($customer) {
-                // Update customer address fields
-                $customer->update([
-                    'name' => $validated['name'],
-                    'phone' => $validated['phone'],
-                    'address' => $validated['address'],
-                    'city' => $validated['city'] ?? $customer->city,
-                    'postal_code' => $validated['postal_code'] ?? $customer->postal_code,
-                ]);
-            }
+            $customer = \App\Models\Customer::firstOrNew(['email' => $user->email]);
+            
+            $customer->name = $validated['name'];
+            $customer->phone = $validated['phone'] ?? $customer->phone;
+            $customer->address = $validated['address'] ?? $customer->address;
+            $customer->city = $validated['city'] ?? $customer->city;
+            $customer->postal_code = $validated['postal_code'] ?? $customer->postal_code;
+            $customer->save();
         }
 
-        return redirect()->back()->with('success', 'Profil berhasil diubah.');
+        // Return JSON untuk API Flutter
+        return response()->json([
+            'message' => 'Profil berhasil diperbarui.',
+            'user' => $user
+        ]);
     }
 }

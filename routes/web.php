@@ -63,6 +63,7 @@ use App\Http\Controllers\TechnicianProfileController;
 use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\TechnicianEarningsController;
 use App\Http\Controllers\TechnicianRatingController;
+use App\Http\Controllers\TechnicianNotificationController;
 use Illuminate\Support\Facades\Route;
 
 // ============================================
@@ -264,6 +265,13 @@ Route::middleware(['auth', 'admin'])->group(function () {
 Route::middleware(['auth', 'technician'])->prefix('technician')->name('technician.')->group(function () {
     // ===== DASHBOARD =====
     Route::get('/dashboard', [TechnicianDashboardController::class, 'index'])->name('dashboard');
+
+    // ===== NOTIFICATIONS =====
+    Route::get('/notifications', [TechnicianNotificationController::class, 'index'])->name('notifications.index');
+    Route::put('/notifications/mark-all-read', [TechnicianNotificationController::class, 'markAllAsRead'])->name('notifications.markAllRead');
+    Route::delete('/notifications/clear-read', [TechnicianNotificationController::class, 'clearRead'])->name('notifications.clearRead');
+    Route::put('/notifications/{id}/read', [TechnicianNotificationController::class, 'markAsRead'])->name('notifications.read');
+    Route::delete('/notifications/{id}', [TechnicianNotificationController::class, 'destroy'])->name('notifications.destroy');
     
     // ===== BOOKINGS MANAGEMENT =====
     // Pesanan yang ditugaskan ke technician ini

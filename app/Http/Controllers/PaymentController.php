@@ -5,11 +5,14 @@ namespace App\Http\Controllers;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Services\Payment\PaymentGatewayService;
+use App\Services\FirebasePushService;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use App\Models\Notification;
 use App\Models\User;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 /**
  * PaymentController - Payment Transaction Management dengan Admin Approval
@@ -187,7 +190,7 @@ class PaymentController extends Controller
 
         // Validasi input
         $validated = $request->validate([
-            'amount' => 'required|numeric|min:0.01|max:' . $invoice->total,
+            'amount' => 'required|numeric|min:0.01',
             'payment_method' => 'required|in:cash,bank_transfer,credit_card,e_wallet,check',
             'reference_number' => 'nullable|required_unless:payment_method,cash,credit_card,e_wallet|string|max:100',
             'payment_proof' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:51200', // 50MB max
@@ -197,6 +200,15 @@ class PaymentController extends Controller
             'payment_proof.mimes' => 'Format file harus JPG, JPEG, PNG, atau PDF',
             'payment_proof.max' => 'Ukuran file maksimal 5MB',
         ]);
+
+        // Validasi jumlah pembayaran tidak boleh melebihi total invoice
+        if ((float) $validated['amount'] > (float) $invoice->total) {
+            return back()
+                ->withErrors([
+                    'amount' => 'Jumlah pembayaran tidak boleh melebihi total invoice.'
+                ])
+                ->withInput();
+        }
 
         // Tentukan apakah payment menggunakan gateway
         $gatewayService = new PaymentGatewayService();
@@ -349,49 +361,107 @@ class PaymentController extends Controller
      * @return \Illuminate\Http\RedirectResponse
      */
     public function approvePayment(Request $request, Payment $payment)
-    {
-        // Validasi: hanya pending payment bisa di-approve
-        if (!$payment->isPending()) {
-            return back()->with('error', 'Payment sudah di-process, tidak bisa diubah');
-        }
+{
+    // Validasi: hanya pending payment yang bisa di-approve
+    if (!$payment->isPending()) {
+        return back()->with(
+            'error',
+            'Payment sudah di-process, tidak bisa diubah'
+        );
+    }
 
-        // Validasi input
-        $validated = $request->validate([
-            'notes' => 'nullable|string|max:500',
-        ]);
-
-        // Update payment
-        $payment->update([
-            'status' => 'approved',
-            'approved_by' => Auth::id(),
-            'approved_date' => now(),
-            'notes' => $validated['notes'] ?? 'Approved',
-        ]);
-
-        // Update parent invoice
-        $invoice = $payment->invoice;
-        $invoice->update([
-            'status' => 'paid',
-            'paid_date' => now(),
-        ]);
-
-        $customerUser = User::where(
-    'email',
-    $invoice->booking->customer->email
-)->first();
-
-if ($customerUser) {
-
-    Notification::create([
-        'user_id' => $customerUser->id,
-        'title' => 'Pembayaran Diterima',
-        'message' => 'Pembayaran Anda telah disetujui admin.',
-        'type' => 'payment',
+    // Validasi input
+    $validated = $request->validate([
+        'notes' => 'nullable|string|max:500',
     ]);
 
-}
-        return redirect()->route('payments.pending')->with('success', 'Pembayaran berhasil di-approve, invoice telah ditandai sebagai paid');
+    // Update status pembayaran
+    $payment->update([
+        'status' => 'approved',
+        'approved_by' => Auth::id(),
+        'approved_date' => now(),
+        'notes' => $validated['notes'] ?? 'Approved',
+    ]);
+
+    // Update status invoice
+    $invoice = $payment->invoice;
+
+    $invoice->update([
+        'status' => 'paid',
+        'paid_date' => now(),
+    ]);
+
+    // Ambil data customer
+    $payment->load('invoice.booking.customer');
+
+    $customer = $payment->invoice->booking->customer ?? null;
+
+    $customerUser = $customer
+        ? User::where('email', $customer->email)->first()
+        : null;
+
+    if ($customerUser) {
+
+        $title = 'Pembayaran Diterima';
+        $message = 'Pembayaran Anda telah disetujui admin.';
+
+        // 1. Simpan notifikasi ke database
+        Notification::create([
+            'user_id' => $customerUser->id,
+            'title' => $title,
+            'message' => $message,
+            'type' => 'payment',
+        ]);
+
+        // 2. Kirim push notification melalui Firebase
+        if (!empty($customerUser->fcm_token)) {
+
+            $sent = app(FirebasePushService::class)
+                ->sendNotification(
+                    $customerUser->fcm_token,
+                    $title,
+                    $message
+                );
+
+            if ($sent) {
+                \Illuminate\Support\Facades\Log::info(
+                    'FCM pembayaran berhasil dikirim',
+                    [
+                        'user_id' => $customerUser->id,
+                        'payment_id' => $payment->id,
+                    ]
+                );
+            }
+
+        } else {
+            \Illuminate\Support\Facades\Log::warning(
+                'FCM tidak dikirim karena token customer kosong',
+                [
+                    'user_id' => $customerUser->id,
+                ]
+            );
+        }
     }
+
+    // 3. Kirim notifikasi ke teknisi yang mengerjakan servis
+    $booking = $payment->invoice?->booking;
+    if ($booking && $booking->technician_id) {
+        $amountFormatted = number_format($payment->amount, 0, ',', '.');
+        NotificationService::sendToTechnician(
+            $booking->technician_id,
+            'Pembayaran Dikonfirmasi',
+            "Pembayaran customer untuk pesanan servis #{$booking->id} sebesar Rp {$amountFormatted} telah disetujui admin.",
+            'payment'
+        );
+    }
+
+    return redirect()
+        ->route('payments.pending')
+        ->with(
+            'success',
+            'Pembayaran berhasil di-approve, invoice telah ditandai sebagai paid'
+        );
+}
 
     /**
      * Admin reject payment
@@ -436,36 +506,29 @@ if ($customerUser) {
         ]);
 
         $customerUser = User::where(
-    'email',
-    $payment->invoice->booking->customer->email
-)->first();
+            'email',
+            $payment->invoice->booking->customer->email
+        )->first();
 
-if ($customerUser) {
+        if ($customerUser) {
+            NotificationService::sendToUser(
+                $customerUser,
+                'Pembayaran Ditolak',
+                'Pembayaran Anda ditolak. Alasan: ' . $validated['reason'],
+                'payment'
+            );
+        }
 
-    Notification::create([
-        'user_id' => $customerUser->id,
-        'title' => 'Pembayaran Ditolak',
-        'message' => $validated['reason'],
-        'type' => 'payment',
-    ]);
-
-}
-
-        $customerUser = User::where(
-    'email',
-    $payment->invoice->booking->customer->email
-)->first();
-
-if ($customerUser) {
-
-    Notification::create([
-        'user_id' => $customerUser->id,
-        'title' => 'Pembayaran Ditolak',
-        'message' => $validated['reason'],
-        'type' => 'payment',
-    ]);
-
-}
+        // Notifikasi ke teknisi
+        $booking = $payment->invoice?->booking;
+        if ($booking && $booking->technician_id) {
+            NotificationService::sendToTechnician(
+                $booking->technician_id,
+                'Pembayaran Ditolak',
+                "Pembayaran customer untuk pesanan servis #{$booking->id} ditolak admin. Alasan: {$validated['reason']}",
+                'payment'
+            );
+        }
 
         // Delete uploaded file jika ada
         if ($payment->payment_proof) {
@@ -589,7 +652,8 @@ if ($customerUser) {
 
         // Generate PDF (using DomPDF atau similar)
         // For now, return receipt view with printable styles
-        $pdf = \PDF::loadView('payments.payment-receipt-pdf', compact('payment'));
+        $pdf = Pdf::loadView('payments.payment-receipt-pdf', compact('payment'));
+
         return $pdf->download('receipt-' . $payment->id . '.pdf');
     }
 
@@ -616,9 +680,13 @@ if ($customerUser) {
         $invoice->load('booking.customer', 'booking.service', 'payments');
 
         // Calculate payment info
-        $totalInvoice = $invoice->total;
-        $paidAmount = $invoice->payments()->approved()->sum('amount');
-        $remainingAmount = $totalInvoice - $paidAmount;
+        $totalInvoice = (float) $invoice->total;
+
+$paidAmount = (float) $invoice->payments()
+    ->approved()
+    ->sum('amount');
+
+$remainingAmount = $totalInvoice - $paidAmount;
 
         return view('payments.payment-checkout', compact('invoice', 'remainingAmount', 'paidAmount'));
     }

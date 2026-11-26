@@ -62,7 +62,13 @@ class Booking {
 
   static DateTime? _parseDate(dynamic value) {
     if (value == null) return null;
-    return DateTime.tryParse(value.toString());
+    final str = value.toString().trim();
+    if (str.isEmpty) return null;
+
+    // Bersihkan akhiran 'Z' agar waktu dibaca sebagai waktu lokal WIB
+    // dan tidak tergeser zona waktu (+7 jam)
+    final cleanStr = str.endsWith('Z') ? str.substring(0, str.length - 1) : str;
+    return DateTime.tryParse(cleanStr);
   }
 
   bool get isActive =>

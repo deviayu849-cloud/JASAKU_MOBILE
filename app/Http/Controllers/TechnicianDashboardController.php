@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Booking;
+use App\Models\Notification;
+use App\Models\Technician;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 
@@ -90,10 +92,14 @@ class TechnicianDashboardController extends Controller
         $user = Auth::user();
 
         // ===== FETCH TECHNICIAN'S BOOKINGS =====
+        $technician = Technician::where('user_id', $user->id)->first();
+        $technicianId = $technician ? $technician->id : $user->id;
         
         // Get all bookings assigned to this technician
-        // Relationship: User -> Booking (via user_id where user.role='technician')
-        $allBookings = Booking::where('technician_id', $user->id)
+        $allBookings = Booking::where(function($q) use ($technicianId, $user) {
+                $q->where('technician_id', $technicianId)
+                  ->orWhere('technician_id', $user->id);
+            })
             ->with('customer', 'service', 'rating')
             ->get();
 
@@ -146,11 +152,23 @@ class TechnicianDashboardController extends Controller
         // ===== COMPLETED BOOKINGS WITH PAGINATION =====
         
         // Get completed bookings dengan pagination untuk history viewing
-        $completedBookings = Booking::where('technician_id', $user->id)
+        $completedBookings = Booking::where(function($q) use ($technicianId, $user) {
+                $q->where('technician_id', $technicianId)
+                  ->orWhere('technician_id', $user->id);
+            })
             ->where('status', 'completed')
             ->with('customer', 'service')
             ->orderBy('updated_at', 'desc')
             ->paginate(10);
+
+        // ===== NOTIFICATIONS =====
+        $recentNotifications = Notification::where('user_id', $user->id)
+            ->latest()
+            ->take(5)
+            ->get();
+        $unreadNotificationsCount = Notification::where('user_id', $user->id)
+            ->where('is_read', false)
+            ->count();
 
         // ===== RETURN VIEW =====
         
@@ -161,10 +179,13 @@ class TechnicianDashboardController extends Controller
                 'active_bookings' => $activeBookingsCount,
                 'completed_bookings' => $completedBookingsCount,
                 'average_rating' => $averageRating,
+                'unread_notifications' => $unreadNotificationsCount,
             ],
             'activeBookings' => $activeBookings,
             'upcomingBookings' => $upcomingBookings,
             'completedBookings' => $completedBookings,
+            'recentNotifications' => $recentNotifications,
+            'unreadNotificationsCount' => $unreadNotificationsCount,
             'user' => $user,
         ]);
     }

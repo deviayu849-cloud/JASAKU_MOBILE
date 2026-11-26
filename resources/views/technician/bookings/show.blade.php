@@ -202,27 +202,25 @@
             </div>
 
             <!-- Ratings (if completed) -->
-            @if($booking->status === 'completed' && $booking->rating->count() > 0)
+            @if($booking->status === 'completed' && $booking->rating)
                 <div class="card border-0 shadow-sm">
                     <div class="card-header bg-light border-0">
                         <h6 class="mb-0"><i class="bi bi-star-fill text-warning"></i> Rating Pelanggan</h6>
                     </div>
                     <div class="card-body">
-                        @foreach($booking->ratings as $rating)
-                            <div class="mb-3">
-                                <div class="d-flex justify-content-between mb-1">
-                                    <strong>{{ $rating->rating_type }}</strong>
-                                    <span class="text-warning">
-                                        @for($i = 0; $i < $rating->rating; $i++)
-                                            <i class="bi bi-star-fill"></i>
-                                        @endfor
-                                    </span>
-                                </div>
-                                <p class="text-muted mb-0">
-                                    <small>{{ $rating->comment ?? '-' }}</small>
-                                </p>
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between mb-1">
+                                <strong>Penilaian Pelanggan</strong>
+                                <span class="text-warning">
+                                    @for($i = 0; $i < ($booking->rating->rating ?? 0); $i++)
+                                        <i class="bi bi-star-fill"></i>
+                                    @endfor
+                                </span>
                             </div>
-                        @endforeach
+                            <p class="text-muted mb-0">
+                                <small>{{ $booking->rating->review ?? 'Tidak ada ulasan tertulis.' }}</small>
+                            </p>
+                        </div>
                     </div>
                 </div>
             @endif

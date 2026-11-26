@@ -89,21 +89,65 @@ class _OrderPageState extends State<OrderPage> {
 
 
   Future<void> _selectDate() async {
+    final now = DateTime.now();
     final picked = await showDatePicker(
       context: context,
-      initialDate: _selectedDate ?? DateTime.now().add(const Duration(days: 1)),
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 60)),
+      initialDate: _selectedDate ?? now,
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: now.add(const Duration(days: 60)),
     );
-    if (picked != null) setState(() => _selectedDate = picked);
+    if (picked != null) {
+      setState(() {
+        _selectedDate = picked;
+        // Jika tanggal adalah hari ini dan jam yang pernah dipilih kurang dari 30 menit ke depan, reset jam
+        if (_selectedTime != null && _isToday(picked)) {
+          final chosen = DateTime(picked.year, picked.month, picked.day, _selectedTime!.hour, _selectedTime!.minute);
+          final minTime = DateTime.now().add(const Duration(minutes: 30));
+          if (chosen.isBefore(minTime)) {
+            _selectedTime = null;
+          }
+        }
+      });
+    }
   }
 
   Future<void> _selectTime() async {
+    final now = DateTime.now();
+    final minTime = now.add(const Duration(minutes: 30));
+    // Default time saran minimal 30 menit ke depan jika hari ini
+    final defaultHour = _selectedDate != null && _isToday(_selectedDate!)
+        ? (minTime.hour).clamp(8, 20)
+        : 9;
+    final defaultMinute = _selectedDate != null && _isToday(_selectedDate!)
+        ? minTime.minute
+        : 0;
+
     final picked = await showTimePicker(
       context: context,
-      initialTime: _selectedTime ?? const TimeOfDay(hour: 9, minute: 0),
+      initialTime: _selectedTime ?? TimeOfDay(hour: defaultHour, minute: defaultMinute),
     );
-    if (picked != null) setState(() => _selectedTime = picked);
+
+    if (picked != null) {
+      if (_selectedDate != null && _isToday(_selectedDate!)) {
+        final chosen = DateTime(
+          _selectedDate!.year,
+          _selectedDate!.month,
+          _selectedDate!.day,
+          picked.hour,
+          picked.minute,
+        );
+        if (chosen.isBefore(minTime)) {
+          _showError('Untuk jadwal hari ini, silakan pilih waktu minimal 30 menit dari sekarang.');
+          return;
+        }
+      }
+      setState(() => _selectedTime = picked);
+    }
+  }
+
+  bool _isToday(DateTime date) {
+    final now = DateTime.now();
+    return date.year == now.year && date.month == now.month && date.day == now.day;
   }
 
   Future<void> _submit() async {
@@ -130,8 +174,9 @@ class _OrderPageState extends State<OrderPage> {
       _selectedTime!.minute,
     );
 
-    if (!scheduledDate.isAfter(DateTime.now())) {
-      _showError('Jadwal servis harus lebih dari waktu saat ini.');
+    final minAllowed = DateTime.now().add(const Duration(minutes: 30));
+    if (scheduledDate.isBefore(minAllowed)) {
+      _showError('Jadwal servis minimal 30 menit dari waktu pemesanan saat ini.');
       return;
     }
 
@@ -206,6 +251,9 @@ class _OrderPageState extends State<OrderPage> {
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
               children: [
+                // Visual Step Progress Bar
+                _bookingProgress(),
+
                 // Step 1: Services
                 const AppSectionHeader(title: '1. Pilih Layanan AC'),
                 if (_services.isEmpty)
@@ -254,80 +302,154 @@ class _OrderPageState extends State<OrderPage> {
                 ),
                 const SizedBox(height: 20),
 
-
                 // Step 3: Schedule
                 const AppSectionHeader(title: '3. Jadwal Kunjungan'),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEFF6FF),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFBFDBFE)),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.info_outline, size: 16, color: AppColors.primary),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Pilih jadwal servis minimal 30 menit dari sekarang untuk hari ini.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF1E40AF),
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
                 Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _selectDate,
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 12),
-                          side: BorderSide(
-                            color: _selectedDate != null
-                                ? AppColors.primary
-                                : AppColors.border,
-                            width: 1.2,
+                      child: InkWell(
+                        onTap: _selectDate,
+                        borderRadius: BorderRadius.circular(14),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                          decoration: BoxDecoration(
+                            color: _selectedDate != null ? const Color(0xFFEFF6FF) : AppColors.surface,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: _selectedDate != null ? AppColors.primary : AppColors.border,
+                              width: _selectedDate != null ? 1.5 : 1,
+                            ),
                           ),
-                        ),
-                        icon: Icon(
-                          Icons.calendar_today_outlined,
-                          size: 18,
-                          color: _selectedDate != null
-                              ? AppColors.primary
-                              : AppColors.textSecondary,
-                        ),
-                        label: Text(
-                          _selectedDate == null
-                              ? 'Pilih Tanggal'
-                              : '${_selectedDate!.day}/${_selectedDate!.month}/${_selectedDate!.year}',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: _selectedDate != null
-                                ? AppColors.primaryDark
-                                : AppColors.textPrimary,
-                            fontWeight: _selectedDate != null
-                                ? FontWeight.w600
-                                : FontWeight.normal,
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  color: _selectedDate != null ? AppColors.primary : AppColors.surfaceElevated,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Icon(
+                                  Icons.calendar_today_rounded,
+                                  size: 18,
+                                  color: _selectedDate != null ? Colors.white : AppColors.textSecondary,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'Tanggal',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: AppColors.textMuted,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      _selectedDate == null
+                                          ? 'Pilih Hari'
+                                          : '${_selectedDate!.day}/${_selectedDate!.month}/${_selectedDate!.year}',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.bold,
+                                        color: _selectedDate != null ? AppColors.primaryDark : AppColors.textPrimary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 12),
                     Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _selectTime,
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 12),
-                          side: BorderSide(
-                            color: _selectedTime != null
-                                ? AppColors.primary
-                                : AppColors.border,
-                            width: 1.2,
+                      child: InkWell(
+                        onTap: _selectTime,
+                        borderRadius: BorderRadius.circular(14),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                          decoration: BoxDecoration(
+                            color: _selectedTime != null ? const Color(0xFFEFF6FF) : AppColors.surface,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: _selectedTime != null ? AppColors.primary : AppColors.border,
+                              width: _selectedTime != null ? 1.5 : 1,
+                            ),
                           ),
-                        ),
-                        icon: Icon(
-                          Icons.schedule_outlined,
-                          size: 18,
-                          color: _selectedTime != null
-                              ? AppColors.primary
-                              : AppColors.textSecondary,
-                        ),
-                        label: Text(
-                          _selectedTime == null
-                              ? 'Pilih Waktu'
-                              : _selectedTime!.format(context),
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: _selectedTime != null
-                                ? AppColors.primaryDark
-                                : AppColors.textPrimary,
-                            fontWeight: _selectedTime != null
-                                ? FontWeight.w600
-                                : FontWeight.normal,
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  color: _selectedTime != null ? AppColors.primary : AppColors.surfaceElevated,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Icon(
+                                  Icons.access_time_rounded,
+                                  size: 18,
+                                  color: _selectedTime != null ? Colors.white : AppColors.textSecondary,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'Jam Servis',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: AppColors.textMuted,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      _selectedTime == null
+                                          ? 'Pilih Waktu'
+                                          : _selectedTime!.format(context),
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.bold,
+                                        color: _selectedTime != null ? AppColors.primaryDark : AppColors.textPrimary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -367,7 +489,7 @@ class _OrderPageState extends State<OrderPage> {
 
         // Pinned Bottom Bar
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           decoration: BoxDecoration(
             color: AppColors.surface,
             border: const Border(
@@ -375,7 +497,7 @@ class _OrderPageState extends State<OrderPage> {
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.04),
+                color: Colors.black.withValues(alpha: 0.05),
                 blurRadius: 10,
                 offset: const Offset(0, -4),
               ),
@@ -398,12 +520,13 @@ class _OrderPageState extends State<OrderPage> {
                           color: AppColors.textMuted,
                         ),
                       ),
+                      const SizedBox(height: 2),
                       Text(
                         _selectedService != null
                             ? formatRupiah(_selectedService!.price)
                             : 'Rp 0',
                         style: const TextStyle(
-                          fontSize: 17,
+                          fontSize: 18,
                           fontWeight: FontWeight.w800,
                           color: AppColors.primary,
                           letterSpacing: -0.3,
@@ -414,14 +537,19 @@ class _OrderPageState extends State<OrderPage> {
                 ),
                 SizedBox(
                   height: 46,
-                  child: FilledButton(
+                  child: FilledButton.icon(
                     onPressed: _isSubmitting ? null : _submit,
                     style: FilledButton.styleFrom(
                       minimumSize: const Size(0, 46),
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      padding: const EdgeInsets.symmetric(horizontal: 22),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
-                    child: _isSubmitting
-
+                    icon: _isSubmitting
+                        ? const SizedBox.shrink()
+                        : const Icon(Icons.check_circle_outline_rounded, size: 18),
+                    label: _isSubmitting
                         ? const SizedBox(
                             width: 20,
                             height: 20,
@@ -430,7 +558,10 @@ class _OrderPageState extends State<OrderPage> {
                               valueColor: AlwaysStoppedAnimation(Colors.white),
                             ),
                           )
-                        : const Text('Buat Booking'),
+                        : const Text(
+                            'Pesan Sekarang',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
                   ),
                 ),
               ],
@@ -438,6 +569,81 @@ class _OrderPageState extends State<OrderPage> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _bookingProgress() {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          _progressStep(1, 'Layanan', _selectedService != null),
+          _progressLine(_selectedService != null),
+          _progressStep(2, 'Teknisi', _selectedTechnician != null),
+          _progressLine(_selectedDate != null && _selectedTime != null),
+          _progressStep(3, 'Waktu', _selectedDate != null && _selectedTime != null),
+          _progressLine(_locationController.text.trim().isNotEmpty),
+          _progressStep(4, 'Lokasi', _locationController.text.trim().isNotEmpty),
+        ],
+      ),
+    );
+  }
+
+  Widget _progressStep(int step, String label, bool isDone) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 26,
+          height: 26,
+          decoration: BoxDecoration(
+            color: isDone ? AppColors.primary : AppColors.surfaceElevated,
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: isDone ? AppColors.primary : AppColors.border,
+              width: 1.5,
+            ),
+          ),
+          child: Center(
+            child: isDone
+                ? const Icon(Icons.check, size: 14, color: Colors.white)
+                : Text(
+                    '$step',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: isDone ? FontWeight.bold : FontWeight.w500,
+            color: isDone ? AppColors.primaryDark : AppColors.textMuted,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _progressLine(bool isDone) {
+    return Expanded(
+      child: Container(
+        height: 2,
+        margin: const EdgeInsets.only(bottom: 14, left: 4, right: 4),
+        color: isDone ? AppColors.primary : AppColors.border,
+      ),
     );
   }
 

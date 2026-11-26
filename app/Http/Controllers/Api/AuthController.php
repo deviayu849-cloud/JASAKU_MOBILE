@@ -7,12 +7,15 @@ use App\Http\Resources\Api\UserResource;
 use App\Models\Customer;
 use App\Models\Technician;
 use App\Models\User;
+use App\Models\OtpCode;
+use App\Http\Controllers\Api\OtpController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use App\Services\NotificationService;
 
 class AuthController extends Controller
 {
@@ -37,6 +40,18 @@ class AuthController extends Controller
             ], 422);
         }
 
+        // Jika akun baru dengan OTP belum diverifikasi
+        if ($user->email_verified_at === null && OtpCode::where('email', $user->email)->exists()) {
+            $otp = OtpCode::generateFor($user->email);
+            OtpController::sendOtpEmail($user->email, $otp->code, $user->name);
+            return response()->json([
+                'otp_required' => true,
+                'email' => $user->email,
+                'message' => 'Akun belum diverifikasi. Kode OTP telah dikirim.',
+                'otp_code' => $otp->code,
+            ], 403);
+        }
+
         $token = $user->createToken('mobile-token')->plainTextToken;
 
         return response()->json([
@@ -50,20 +65,53 @@ class AuthController extends Controller
      */
     public function register(Request $request): JsonResponse
     {
+        $email = strtolower(trim($request->email ?? ''));
+        $existingUser = User::where('email', $email)->first();
+
+        if ($existingUser && $existingUser->email_verified_at !== null) {
+            return response()->json([
+                'message' => 'Email ini sudah terdaftar.',
+                'errors' => [
+                    'email' => ['Email ini sudah terdaftar. Silakan login.']
+                ]
+            ], 422);
+        }
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|email|max:255|unique:users,email',
+            'email' => 'required|email|max:255',
             'password' => 'required|string|min:8|confirmed',
             'phone' => 'required|string|max:20',
             'address' => 'required|string|max:500',
         ]);
 
-        $user = DB::transaction(function () use ($validated) {
+        $user = DB::transaction(function () use ($validated, $existingUser) {
+            if ($existingUser) {
+                $existingUser->update([
+                    'name' => $validated['name'],
+                    'password' => Hash::make($validated['password']),
+                    'role' => 'customer',
+                    'email_verified_at' => null,
+                ]);
+
+                Customer::updateOrCreate(
+                    ['email' => $validated['email']],
+                    [
+                        'name' => $validated['name'],
+                        'phone' => $validated['phone'],
+                        'address' => $validated['address'],
+                    ]
+                );
+
+                return $existingUser;
+            }
+
             $user = User::create([
                 'name' => $validated['name'],
                 'email' => $validated['email'],
                 'password' => Hash::make($validated['password']),
                 'role' => 'customer',
+                'email_verified_at' => null,
             ]);
 
             Customer::create([
@@ -76,11 +124,17 @@ class AuthController extends Controller
             return $user;
         });
 
-        $token = $user->createToken('mobile-token')->plainTextToken;
+        // Generate OTP
+        $otp = OtpCode::generateFor($user->email);
+
+        // Send OTP email
+        OtpController::sendOtpEmail($user->email, $otp->code, $user->name);
 
         return response()->json([
-            'token' => $token,
-            'user' => new UserResource($user),
+            'otp_required' => true,
+            'email' => $user->email,
+            'message' => 'Pendaftaran berhasil! Kode OTP telah dikirim.',
+            'otp_code' => $otp->code,
         ], 201);
     }
 
@@ -89,21 +143,57 @@ class AuthController extends Controller
      */
     public function registerProvider(Request $request): JsonResponse
     {
+        $email = strtolower(trim($request->email ?? ''));
+        $existingUser = User::where('email', $email)->first();
+
+        if ($existingUser && $existingUser->email_verified_at !== null) {
+            return response()->json([
+                'message' => 'Email ini sudah terdaftar.',
+                'errors' => [
+                    'email' => ['Email ini sudah terdaftar. Silakan login.']
+                ]
+            ], 422);
+        }
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|email|max:255|unique:users,email',
+            'email' => 'required|email|max:255',
             'password' => 'required|string|min:8|confirmed',
             'phone' => 'required|string|max:20',
             'address' => 'required|string|max:500',
             'specialization' => 'nullable|string|max:255',
         ]);
 
-        $user = DB::transaction(function () use ($validated) {
+        $user = DB::transaction(function () use ($validated, $existingUser) {
+            if ($existingUser) {
+                $existingUser->update([
+                    'name' => $validated['name'],
+                    'password' => Hash::make($validated['password']),
+                    'role' => 'technician',
+                    'email_verified_at' => null,
+                ]);
+
+                Technician::updateOrCreate(
+                    ['email' => $validated['email']],
+                    [
+                        'user_id' => $existingUser->id,
+                        'name' => $validated['name'],
+                        'phone' => $validated['phone'],
+                        'address' => $validated['address'],
+                        'specialization' => $validated['specialization'] ?? 'AC Maintenance',
+                        'status' => 'available',
+                    ]
+                );
+
+                return $existingUser;
+            }
+
             $user = User::create([
                 'name' => $validated['name'],
                 'email' => $validated['email'],
                 'password' => Hash::make($validated['password']),
                 'role' => 'technician',
+                'email_verified_at' => null,
             ]);
 
             Technician::create([
@@ -119,11 +209,17 @@ class AuthController extends Controller
             return $user;
         });
 
-        $token = $user->createToken('mobile-token')->plainTextToken;
+        // Generate OTP
+        $otp = OtpCode::generateFor($user->email);
+
+        // Send OTP email
+        OtpController::sendOtpEmail($user->email, $otp->code, $user->name);
 
         return response()->json([
-            'token' => $token,
-            'user' => new UserResource($user),
+            'otp_required' => true,
+            'email' => $user->email,
+            'message' => 'Pendaftaran mitra teknisi berhasil! Kode OTP telah dikirim.',
+            'otp_code' => $otp->code,
         ], 201);
     }
 
@@ -177,23 +273,8 @@ class AuthController extends Controller
      */
     public function profile(Request $request): JsonResponse
     {
-        $user = $request->user();
-        
-        // Ambil data teknisi jika role-nya technician
-        $technicianData = null;
-        if ($user->role === 'technician') {
-            $technicianData = Technician::where('user_id', $user->id)->first();
-        }
-
         return response()->json([
-            'user' => [
-                'id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-                'role' => $user->role,
-                // Bungkus ke dalam key 'technician' agar sinkron dengan updateProfile & model Flutter
-                'technician' => $technicianData,
-            ],
+            'user' => new UserResource($request->user()),
         ], 200);
     }
 
@@ -216,8 +297,10 @@ class AuthController extends Controller
             'years_experience' => 'nullable|integer|min:0',
         ]);
 
+        
         DB::transaction(function () use ($user, $validated) {
             $oldEmail = $user->email;
+
             $user->update([
                 'name' => $validated['name'],
                 'email' => $validated['email'],
@@ -251,19 +334,42 @@ class AuthController extends Controller
             }
         });
 
-        // Ambil data terbaru user dan data teknisinya secara langsung
-        $freshUser = $user->fresh();
-        $technicianData = $freshUser->role === 'technician' ? Technician::where('user_id', $freshUser->id)->first() : null;
-
         return response()->json([
             'message' => 'Profil berhasil diperbarui.',
-            'user' => [
-                'id' => $freshUser->id,
-                'name' => $freshUser->name,
-                'email' => $freshUser->email,
-                'role' => $freshUser->role,
-                'technician' => $technicianData, // Mengirim data teknisi langsung ke Flutter
-            ],
+            'user' => new UserResource($user->fresh()),
+        ], 200);
+    }
+
+    /**
+     * Toggle or update technician availability status (available / inactive).
+     */
+    public function updateTechnicianStatus(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        if ($user->role !== 'technician') {
+            return response()->json(['message' => 'Hanya teknisi yang dapat mengubah status ketersediaan.'], 403);
+        }
+
+        $validated = $request->validate([
+            'status' => 'required|in:available,inactive,busy',
+        ]);
+
+        $technician = Technician::where('user_id', $user->id)->first()
+            ?? Technician::where('email', $user->email)->first();
+
+        if (!$technician) {
+            return response()->json(['message' => 'Data teknisi tidak ditemukan.'], 404);
+        }
+
+        $technician->update(['status' => $validated['status']]);
+
+        return response()->json([
+            'message' => $validated['status'] === 'available'
+                ? 'Status diubah: Siap bertugas menerima pesanan.'
+                : 'Status diubah: Sedang libur / tidak bertugas hari ini.',
+            'status' => $validated['status'],
+            'user' => new UserResource($user->fresh()),
         ], 200);
     }
 
@@ -302,6 +408,9 @@ class AuthController extends Controller
         if ($request->user() && $request->user()->currentAccessToken()) {
             $request->user()->currentAccessToken()->delete();
         }
+
+        // Send logout notification to the user (including technicians)
+        NotificationService::sendToUser($request->user(), 'Logout Berhasil', 'Anda telah keluar dari aplikasi.', 'logout');
 
         return response()->json([
             'message' => 'Logout berhasil.',

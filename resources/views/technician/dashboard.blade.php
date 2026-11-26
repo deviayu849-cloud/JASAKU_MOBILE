@@ -21,6 +21,21 @@
         </div>
     </div>
 
+    @if(isset($unreadNotificationsCount) && $unreadNotificationsCount > 0)
+        <div class="alert alert-warning border-0 shadow-sm d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2 mb-4">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-bell-fill fs-4 text-warning"></i>
+                <div>
+                    <strong class="text-dark">Anda memiliki {{ $unreadNotificationsCount }} notifikasi baru!</strong>
+                    <div class="small text-muted">Periksa pembaruan pesanan servis, konfirmasi pembayaran, atau rating terbaru Anda.</div>
+                </div>
+            </div>
+            <a href="{{ route('technician.notifications.index') }}" class="btn btn-sm btn-warning text-dark fw-bold text-nowrap align-self-start align-self-md-center">
+                <i class="bi bi-envelope-open me-1"></i>Buka Notifikasi
+            </a>
+        </div>
+    @endif
+
     <!-- Stats Cards -->
     <div class="row g-3 mb-4">
         <!-- Total Bookings -->
@@ -290,8 +305,9 @@
                                     </td>
                                     <td>
                                         @php
-                                            $bookingRating = $booking->rating ?? 0;
-                                            $rStars = floor($bookingRating);
+                                            $bookingRating = $booking->rating?->rating ?? 0;
+                                            $bookingRating = (float) $bookingRating;
+                                            $rStars = (int) floor($bookingRating);
                                             $rHasHalf = ($bookingRating - $rStars) >= 0.5;
                                         @endphp
                                         <span style="font-size: 0.9rem;">

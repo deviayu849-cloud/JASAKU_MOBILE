@@ -22,7 +22,7 @@ class BookingResource extends JsonResource
         return [
             'id' => (int) $this->id,
             'status' => (string) ($this->status ?? 'pending'),
-            'scheduled_date' => $this->scheduled_date ? $this->scheduled_date->toIso8601String() : null,
+            'scheduled_date' => $this->scheduled_date ? $this->scheduled_date->format('Y-m-d H:i:s') : null,
             'service_location' => (string) ($serviceLocation ?? ''),
             'notes' => (string) ($this->notes ?? ''),
             'completion_notes' => (string) ($this->completion_notes ?? ''),

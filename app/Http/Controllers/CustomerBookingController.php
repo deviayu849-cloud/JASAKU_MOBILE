@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\Customer;
 use App\Models\Service;
 use App\Models\Technician;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -61,14 +62,15 @@ class CustomerBookingController extends Controller
             abort(404, 'Data customer tidak ditemukan');
         }
 
-        // Validasi input
+        // Validasi input: minimal 30 menit dari sekarang
+        $minTime = now()->addMinutes(30)->format('Y-m-d\TH:i');
         $validated = $request->validate([
             'service_id' => 'required|exists:services,id',
             'technician_id' => 'nullable|exists:technicians,id',
-            'scheduled_date' => 'required|date_format:Y-m-d\TH:i|after:now',
+            'scheduled_date' => 'required|date_format:Y-m-d\TH:i|after:' . $minTime,
             'notes' => 'nullable|string|max:500',
         ], [
-            'scheduled_date.after' => 'Tanggal jadwal harus lebih dari sekarang',
+            'scheduled_date.after' => 'Jadwal servis minimal 30 menit dari waktu pemesanan saat ini.',
             'scheduled_date.date_format' => 'Format tanggal tidak valid',
         ]);
 
@@ -85,6 +87,19 @@ class CustomerBookingController extends Controller
             'status' => 'pending',
             'notes' => $validated['notes'] ?? null,
         ]);
+
+        // Notifikasi ke teknisi jika teknisi dipilih
+        if ($booking->technician_id) {
+            $customerName = $customer->name ?? 'Pelanggan';
+            $serviceName = $service->name ?? 'Servis';
+            $scheduledTime = \Carbon\Carbon::parse($booking->scheduled_date)->translatedFormat('d M Y, H:i');
+            NotificationService::sendToTechnician(
+                $booking->technician_id,
+                'Booking Servis Baru',
+                "Booking baru atas nama {$customerName} untuk layanan {$serviceName} pada {$scheduledTime} WIB (#{$booking->id}).",
+                'booking'
+            );
+        }
 
         return redirect()->route('customer.bookings.index')
             ->with('success', '✓ Pemesanan berhasil dibuat! Menunggu konfirmasi dari admin.');
@@ -156,18 +171,23 @@ class CustomerBookingController extends Controller
             return back()->with('error', 'Pemesanan hanya bisa diedit ketika status masih pending');
         }
 
-        // Validasi input
+        // Validasi input: minimal 30 menit dari sekarang
+        $minTime = now()->addMinutes(30)->format('Y-m-d\TH:i');
         $validated = $request->validate([
             'service_id' => 'required|exists:services,id',
             'technician_id' => 'nullable|exists:technicians,id',
-            'scheduled_date' => 'required|date_format:Y-m-d\TH:i|after:now',
+            'scheduled_date' => 'required|date_format:Y-m-d\TH:i|after:' . $minTime,
             'notes' => 'nullable|string|max:500',
+        ], [
+            'scheduled_date.after' => 'Jadwal servis baru minimal 30 menit dari waktu saat ini.',
+            'scheduled_date.date_format' => 'Format tanggal tidak valid',
         ]);
 
         // Get service untuk total_price
         $service = Service::findOrFail($validated['service_id']);
 
         // Update booking
+        $oldDate = $booking->scheduled_date;
         $booking->update([
             'service_id' => $validated['service_id'],
             'technician_id' => $validated['technician_id'] ?? null,
@@ -175,6 +195,30 @@ class CustomerBookingController extends Controller
             'total_price' => $service->price,
             'notes' => $validated['notes'] ?? null,
         ]);
+
+        // Notifikasi jika jadwal diubah
+        if ($oldDate != $validated['scheduled_date']) {
+            $formattedDate = date('d M Y, H:i', strtotime($validated['scheduled_date']));
+            $serviceName = $service->name ?? 'Layanan Servis';
+
+            // Kirim notifikasi ke teknisi jika sudah ada teknisi ditugaskan
+            if ($booking->technician_id) {
+                NotificationService::sendToTechnician(
+                    $booking->technician_id,
+                    'Perubahan Jadwal Servis',
+                    'Pelanggan ' . ($customer->name ?? '') . ' mengubah jadwal servis #' . $booking->id . ' menjadi ' . $formattedDate . ' WIB.',
+                    'reschedule'
+                );
+            }
+
+            // Kirim notifikasi konfirmasi ke pelanggan
+            NotificationService::sendToCustomer(
+                $customer,
+                'Jadwal Servis Berhasil Diubah',
+                'Jadwal servis #' . $booking->id . ' (' . $serviceName . ') berhasil diperbarui menjadi ' . $formattedDate . ' WIB. Teknisi kami akan datang sesuai jadwal baru ini.',
+                'reschedule'
+            );
+        }
 
         return redirect()->route('customer.bookings.index')
             ->with('success', '✓ Pemesanan berhasil diperbarui!');
@@ -223,6 +267,16 @@ class CustomerBookingController extends Controller
         }
 
         $booking->update(['status' => 'cancelled']);
+
+        // Notifikasi ke teknisi bahwa booking dibatalkan
+        if ($booking->technician_id) {
+            NotificationService::sendToTechnician(
+                $booking->technician_id,
+                'Pesanan Dibatalkan Customer',
+                'Customer telah membatalkan pesanan servis #' . $booking->id . '. Silakan periksa status jadwal Anda.',
+                'cancellation'
+            );
+        }
 
         return redirect()->route('customer.bookings.index')
             ->with('success', '✓ Pemesanan berhasil dibatalkan!');

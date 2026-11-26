@@ -146,18 +146,50 @@
                                 @endif
                             </a>
                         </li>
+                    
                     @endif
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
-                            <i class="bi bi-person-circle"></i> {{ auth()->user()->name }}
-                            @if(auth()->user()->role === 'admin')
-                                <span class="badge bg-danger ms-1" style="font-size: 10px;">Admin</span>
-                            @elseif(auth()->user()->role === 'technician')
-                                <span class="badge bg-warning text-dark ms-1" style="font-size: 10px;">Teknisi</span>
-                            @else
-                                <span class="badge bg-info ms-1" style="font-size: 10px;">Pelanggan</span>
-                            @endif
-                        </a>
+
+                    {{-- Notifikasi khusus teknisi --}}
+                    @if(auth()->user()->role === 'technician')
+                        @php
+                            $technicianUnreadCount = \App\Models\Notification::where(
+                                'user_id',
+                                auth()->id()
+                            )->where('is_read', false)->count();
+                        @endphp
+
+                        <li class="nav-item">
+                            <a class="nav-link position-relative {{ request()->routeIs('technician.notifications.*') ? 'active text-primary fw-bold' : '' }}"
+                               href="{{ route('technician.notifications.index') }}"
+                               title="Notifikasi">
+                                <i class="bi bi-bell fs-5"></i>
+
+                                @if($technicianUnreadCount > 0)
+                                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+                                        {{ $technicianUnreadCount > 99 ? '99+' : $technicianUnreadCount }}
+                                    </span>
+                                @endif
+                            </a>
+                        </li>
+                    @endif
+
+                    
+<li class="nav-item dropdown">
+    <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
+        <i class="bi bi-person-circle"></i>
+        {{ auth()->user()->name }}
+
+        @if(auth()->user()->role === 'admin')
+            <span class="badge bg-danger ms-1" style="font-size: 10px;">Admin</span>
+        @elseif(auth()->user()->role === 'technician')
+            <span class="badge bg-warning text-dark ms-1" style="font-size: 10px;">Teknisi</span>
+        @else
+            <span class="badge bg-info ms-1" style="font-size: 10px;">Pelanggan</span>
+        @endif
+    </a>
+
+    {{-- Pertahankan dropdown-menu yang sudah ada di bawah sini --}}
+
                         <ul class="dropdown-menu dropdown-menu-end">
                             <li><span class="dropdown-header" style="font-size: 12px; color: rgba(255,255,255,0.6);">{{ auth()->user()->email }}</span></li>
                             <li><hr class="dropdown-divider" style="border-color: rgba(255,255,255,0.1);"></li>

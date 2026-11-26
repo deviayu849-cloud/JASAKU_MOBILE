@@ -20,6 +20,7 @@ class DatabaseSeeder extends Seeder
             ServiceSeeder::class,
             BookingSeeder::class,
             InvoiceSeeder::class,
+            NotificationSeeder::class,
         ]);
     }
 }

@@ -22,6 +22,9 @@ class UserResource extends JsonResource
         $postalCode = '';
         $specialization = '';
         $status = '';
+        $description = '';
+        $yearsExperience = 0;
+        $technicianData = null;
 
         if ($this->role === 'customer') {
             $customer = $this->relationLoaded('customer')
@@ -40,10 +43,13 @@ class UserResource extends JsonResource
                 : (Technician::where('user_id', $this->id)->first() ?? Technician::where('email', $this->email)->first());
 
             if ($technician) {
+                $technicianData = $technician;
                 $phone = $technician->phone ?? '';
                 $address = $technician->address ?? '';
                 $specialization = $technician->specialization ?? '';
                 $status = $technician->status ?? '';
+                $description = $technician->description ?? '';
+                $yearsExperience = (int) ($technician->years_experience ?? 0);
             }
         }
 
@@ -58,6 +64,9 @@ class UserResource extends JsonResource
             'postal_code' => (string) $postalCode,
             'specialization' => (string) $specialization,
             'status' => (string) $status,
+            'description' => (string) $description,
+            'years_experience' => (int) $yearsExperience,
+            'technician' => $technicianData,
         ];
     }
 }

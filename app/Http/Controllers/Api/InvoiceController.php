@@ -10,6 +10,7 @@ use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Technician;
 use App\Models\Notification;
+use App\Services\NotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -118,11 +119,11 @@ class InvoiceController extends Controller
         });
 
             Notification::create([
-    'user_id' => $user->id,
-    'title' => 'Pembayaran Dikirim',
-    'message' => 'Pembayaran sedang menunggu verifikasi admin.',
-    'type' => 'payment',
-]); 
+                'user_id' => $user->id,
+                'title' => 'Pembayaran Dikirim',
+                'message' => 'Pembayaran sedang menunggu verifikasi admin.',
+                'type' => 'payment',
+            ]); 
 
         return response()->json([
             'payment' => new PaymentResource($payment),

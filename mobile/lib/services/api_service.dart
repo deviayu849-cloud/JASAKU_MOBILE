@@ -11,6 +11,8 @@ import '../models/service_item.dart';
 import '../models/technician.dart';
 import '../models/user.dart';
 import '../models/app_notification.dart';
+import 'package:flutter/foundation.dart';
+import 'notification_service.dart';
 
 class ApiException implements Exception {
   final String message;
@@ -27,6 +29,35 @@ class AuthResult {
   final String token;
 
   AuthResult({required this.user, required this.token});
+}
+
+class RegisterResult {
+  final String email;
+  final bool otpRequired;
+  final String message;
+  final String? otpCode;
+
+  RegisterResult({
+    required this.email,
+    required this.otpRequired,
+    required this.message,
+    this.otpCode,
+  });
+
+  String? get debugOtp => otpCode;
+}
+
+class OtpRequiredException implements Exception {
+  final String email;
+  final String message;
+  final String? otpCode;
+
+  OtpRequiredException(this.email, this.message, [this.otpCode]);
+
+  String? get debugOtp => otpCode;
+
+  @override
+  String toString() => message;
 }
 
 class ApiService {
@@ -52,6 +83,20 @@ class ApiService {
   static Future<String?> getToken() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString('token');
+  }
+
+  static Future<void> saveFcmToken(String fcmToken) async {
+    final response = await http.post(
+      _uri('/fcm-token'),
+      headers: await _headers(auth: true),
+      body: jsonEncode({'fcm_token': fcmToken}),
+    );
+
+    debugPrint('FCM HTTP Status: ${response.statusCode}');
+    debugPrint('FCM Response: ${response.body}');
+
+    final data = _decode(response);
+    _throwIfNeeded(response, data);
   }
 
   static Future<void> saveSession(User user, String token) async {
@@ -131,19 +176,44 @@ class ApiService {
     return AuthResult(user: User.fromJson(userData), token: token);
   }
 
+
   static Future<AuthResult> login(String email, String password) async {
     final response = await http.post(
       _uri('/login'),
       headers: await _headers(),
-      body: jsonEncode({'email': email.trim(), 'password': password}),
+      body: jsonEncode({
+        'email': email.trim(),
+        'password': password,
+      }),
     );
 
+    final data = _decode(response);
+    if (response.statusCode == 403 && data['otp_required'] == true) {
+      final otpCode = data['otp_code']?.toString() ?? data['debug_otp']?.toString();
+      if (otpCode != null && otpCode.isNotEmpty) {
+        await NotificationService.showNotification(
+          title: '🔐 Kode Verifikasi JASAKU',
+          body: 'Kode OTP Anda adalah: $otpCode. Berlaku selama 5 menit.',
+        );
+      }
+      throw OtpRequiredException(
+        (data['email'] ?? email).toString(),
+        (data['message'] ?? 'Akun belum diverifikasi. Kode OTP telah dikirim ke notifikasi HP Anda.').toString(),
+        otpCode,
+      );
+    }
+
     final result = _authResult(response);
+
     await saveSession(result.user, result.token);
+
+    await NotificationService.syncFcmToken();
+
     return result;
   }
 
-  static Future<AuthResult> register({
+
+  static Future<RegisterResult> register({
     required String name,
     required String email,
     required String password,
@@ -164,12 +234,26 @@ class ApiService {
       }),
     );
 
-    final result = _authResult(response);
-    await saveSession(result.user, result.token);
-    return result;
+    final data = _decode(response);
+    _throwIfNeeded(response, data);
+
+    final otpCode = data['otp_code']?.toString() ?? data['debug_otp']?.toString();
+    if (otpCode != null && otpCode.isNotEmpty) {
+      await NotificationService.showNotification(
+        title: '🔐 Kode Verifikasi JASAKU',
+        body: 'Kode OTP Anda adalah: $otpCode. Berlaku selama 5 menit.',
+      );
+    }
+
+    return RegisterResult(
+      email: (data['email'] ?? email).toString(),
+      otpRequired: data['otp_required'] == true,
+      message: (data['message'] ?? 'Kode OTP telah dikirim.').toString(),
+      otpCode: otpCode,
+    );
   }
 
-  static Future<AuthResult> registerTechnician({
+  static Future<RegisterResult> registerTechnician({
     required String name,
     required String email,
     required String password,
@@ -192,9 +276,67 @@ class ApiService {
       }),
     );
 
+    final data = _decode(response);
+    _throwIfNeeded(response, data);
+
+    final otpCode = data['otp_code']?.toString() ?? data['debug_otp']?.toString();
+    if (otpCode != null && otpCode.isNotEmpty) {
+      await NotificationService.showNotification(
+        title: '🔐 Kode Verifikasi JASAKU',
+        body: 'Kode OTP Anda adalah: $otpCode. Berlaku selama 5 menit.',
+      );
+    }
+
+    return RegisterResult(
+      email: (data['email'] ?? email).toString(),
+      otpRequired: data['otp_required'] == true,
+      message: (data['message'] ?? 'Kode OTP telah dikirim.').toString(),
+      otpCode: otpCode,
+    );
+  }
+
+  static Future<AuthResult> verifyOtp({
+    required String email,
+    required String otp,
+  }) async {
+    final response = await http.post(
+      _uri('/register/verify-otp'),
+      headers: await _headers(),
+      body: jsonEncode({
+        'email': email.trim(),
+        'otp': otp.trim(),
+      }),
+    );
+
     final result = _authResult(response);
     await saveSession(result.user, result.token);
+    await NotificationService.syncFcmToken();
     return result;
+  }
+
+  static Future<String> resendOtp({
+    required String email,
+  }) async {
+    final response = await http.post(
+      _uri('/register/resend-otp'),
+      headers: await _headers(),
+      body: jsonEncode({
+        'email': email.trim(),
+      }),
+    );
+
+    final data = _decode(response);
+    _throwIfNeeded(response, data);
+
+    final otpCode = data['otp_code']?.toString() ?? data['debug_otp']?.toString();
+    if (otpCode != null && otpCode.isNotEmpty) {
+      await NotificationService.showNotification(
+        title: '🔐 Kode Verifikasi Baru JASAKU',
+        body: 'Kode OTP baru Anda adalah: $otpCode. Berlaku selama 5 menit.',
+      );
+    }
+
+    return (data['message'] ?? 'Kode OTP baru berhasil dikirim ke notifikasi HP Anda.').toString();
   }
 
   static Future<AuthResult> googleLoginMobile(String email,
@@ -271,6 +413,20 @@ class ApiService {
     return user;
   }
 
+  static Future<User> updateTechnicianStatus(String status) async {
+    final response = await http.put(
+      _uri('/technician/status'),
+      headers: await _headers(auth: true),
+      body: jsonEncode({'status': status}),
+    );
+    final data = _decode(response);
+    _throwIfNeeded(response, data);
+    final user = User.fromJson(data['user'] as Map<String, dynamic>);
+    final token = await getToken();
+    if (token != null) await saveSession(user, token);
+    return user;
+  }
+
   static Future<void> updatePassword(String currentPassword,
       String newPassword,) async {
     final response = await http.post(
@@ -338,13 +494,16 @@ class ApiService {
     required String serviceLocation,
     String? notes,
   }) async {
+    final formattedDate =
+        '${scheduledDate.year.toString().padLeft(4, '0')}-${scheduledDate.month.toString().padLeft(2, '0')}-${scheduledDate.day.toString().padLeft(2, '0')} ${scheduledDate.hour.toString().padLeft(2, '0')}:${scheduledDate.minute.toString().padLeft(2, '0')}:00';
+
     final response = await http.post(
       _uri('/bookings'),
       headers: await _headers(auth: true),
       body: jsonEncode({
         'service_id': serviceId,
         if (technicianId != null) 'technician_id': technicianId,
-        'scheduled_date': scheduledDate.toIso8601String(),
+        'scheduled_date': formattedDate,
         'service_location': serviceLocation.trim(),
         'notes': notes,
       }),
@@ -373,10 +532,30 @@ class ApiService {
   static Future<Booking> cancelBooking(int bookingId, {
     required String reason,
   }) async {
-    final response = await http.post(
-      _uri('/bookings/$bookingId/cancel'),
+    final response = await http.patch(
+      _uri('/bookings/$bookingId/status'),
       headers: await _headers(auth: true),
-      body: jsonEncode({'cancellation_reason': reason.trim()}),
+      body: jsonEncode({
+        'status': 'cancelled',
+        'notes': reason.trim(),
+      }),
+    );
+
+    final data = _decode(response);
+    _throwIfNeeded(response, data);
+    return Booking.fromJson(data['booking'] as Map<String, dynamic>);
+  }
+
+  static Future<Booking> rescheduleBooking(int bookingId, DateTime newScheduledDate) async {
+    final formattedDate =
+        '${newScheduledDate.year.toString().padLeft(4, '0')}-${newScheduledDate.month.toString().padLeft(2, '0')}-${newScheduledDate.day.toString().padLeft(2, '0')} ${newScheduledDate.hour.toString().padLeft(2, '0')}:${newScheduledDate.minute.toString().padLeft(2, '0')}:00';
+
+    final response = await http.put(
+      _uri('/bookings/$bookingId/reschedule'),
+      headers: await _headers(auth: true),
+      body: jsonEncode({
+        'scheduled_date': formattedDate,
+      }),
     );
 
     final data = _decode(response);
@@ -536,6 +715,40 @@ class ApiService {
   markNotificationAsRead(int notificationId,) async {
     final response = await http.put(
       _uri('/notifications/$notificationId/read'),
+      headers: await _headers(auth: true),
+    );
+
+    final data = _decode(response);
+
+    _throwIfNeeded(response, data);
+  }
+
+  static Future<void> markAllNotificationsAsRead() async {
+    final response = await http.put(
+      _uri('/notifications/mark-all-read'),
+      headers: await _headers(auth: true),
+    );
+
+    final data = _decode(response);
+
+    _throwIfNeeded(response, data);
+  }
+
+  static Future<void> deleteNotification(int notificationId) async {
+    final response = await http.delete(
+      _uri('/notifications/$notificationId'),
+      headers: await _headers(auth: true),
+    );
+
+    final data = _decode(response);
+
+    _throwIfNeeded(response, data);
+  }
+
+  static Future<void> clearAllNotifications({bool onlyRead = false}) async {
+    final url = onlyRead ? '/notifications/clear-all?only_read=1' : '/notifications/clear-all';
+    final response = await http.delete(
+      _uri(url),
       headers: await _headers(auth: true),
     );
 

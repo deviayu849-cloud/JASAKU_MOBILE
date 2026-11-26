@@ -42,15 +42,18 @@ class User extends Authenticatable
      * 
      * @var array<int, string>
      */
-    protected $fillable = [
-        'name',
-        'email',
-        'password',
-        'role',
-        'provider',
-        'provider_id',
-        'oauth_data',
-    ];
+    
+protected $fillable = [
+    'name',
+    'email',
+    'password',
+    'role',
+    'provider',
+    'provider_id',
+    'oauth_data',
+    'fcm_token',
+];
+
 
     /**
      * Atribut yang harus disembunyikan saat serialization (JSON response)

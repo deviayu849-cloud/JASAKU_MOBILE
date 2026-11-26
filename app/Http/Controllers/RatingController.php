@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Rating;
 use App\Models\Booking;
 use App\Models\Technician;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -55,6 +56,23 @@ class RatingController extends Controller
             'rating' => $validated['rating'],
             'review' => $validated['review'] ?? null,
         ]);
+
+        // Notifikasi ke teknisi
+        if ($booking->technician_id) {
+            $stars = $validated['rating'];
+            $review = trim($validated['review'] ?? '');
+            $message = "Pelanggan memberikan rating {$stars}/5 bintang untuk pesanan #{$booking->id}.";
+            if ($review !== '') {
+                $message .= " Ulasan: {$review}";
+            }
+
+            NotificationService::sendToTechnician(
+                $booking->technician_id,
+                'Kamu Mendapatkan Rating Baru',
+                $message,
+                'rating'
+            );
+        }
 
         return response()->json([
             'message' => 'Rating berhasil disimpan',

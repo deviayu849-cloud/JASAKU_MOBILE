@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Booking;
 use App\Models\Technician;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -86,6 +87,14 @@ class TechnicianTaskController extends Controller
 
         $booking->update(['status' => 'in_progress']);
 
+        // Notifikasi ke customer
+        NotificationService::sendToCustomer(
+            $booking->customer_id,
+            'Servis Sedang Dikerjakan',
+            'Teknisi telah mulai mengerjakan servis Anda #' . $booking->id . '.',
+            'booking'
+        );
+
         return back()->with('success', '✓ Task berhasil dimulai');
     }
 
@@ -114,6 +123,14 @@ class TechnicianTaskController extends Controller
             'status' => 'completed',
             'completion_notes' => $validated['completion_notes'],
         ]);
+
+        // Notifikasi ke customer
+        NotificationService::sendToCustomer(
+            $booking->customer_id,
+            'Servis Selesai',
+            'Servis Anda #' . $booking->id . ' telah selesai dikerjakan. Silakan berikan rating dan ulasan.',
+            'booking'
+        );
 
         return back()->with('success', '✓ Task berhasil diselesaikan');
     }

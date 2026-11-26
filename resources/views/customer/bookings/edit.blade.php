@@ -66,11 +66,11 @@
                             <!-- Schedule Date & Time -->
                             <div class="mb-4">
                                 <label for="scheduled_date" class="form-label"><strong>Tanggal & Waktu Jadwal <span class="text-danger">*</span></strong></label>
-                                <input type="datetime-local" class="form-control @error('scheduled_date') is-invalid @enderror" id="scheduled_date" name="scheduled_date" value="{{ $booking->scheduled_date->format('Y-m-d\TH:i') }}" required>
+                                <input type="datetime-local" class="form-control @error('scheduled_date') is-invalid @enderror" id="scheduled_date" name="scheduled_date" value="{{ $booking->scheduled_date->format('Y-m-d\TH:i') }}" min="{{ now()->addHours(2)->format('Y-m-d\TH:i') }}" required>
                                 @error('scheduled_date')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
-                                <small class="text-muted d-block mt-2">Pilih tanggal dan waktu kapan Anda ingin layanan dilakukan</small>
+                                <small class="text-muted d-block mt-2"><i class="bi bi-clock me-1"></i>Pilih jadwal minimal 2 jam dari waktu saat ini agar teknisi dapat bersiap.</small>
                             </div>
 
                             <!-- Notes -->

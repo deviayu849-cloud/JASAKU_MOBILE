@@ -45,3 +45,13 @@ mobile/.packages
 mobile/.pub-cache/
 mobile/.idea/
 mobile/.vscode/
+
+/storage/app/firebase/
+/storage/app/firebase-service-account.json
+
+
+# Laravel runtime files
+/storage/framework/cache/
+/storage/framework/sessions/
+/storage/framework/views/
+/storage/logs/

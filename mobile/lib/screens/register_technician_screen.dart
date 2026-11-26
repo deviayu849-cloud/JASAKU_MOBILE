@@ -4,6 +4,7 @@ import '../config/app_theme.dart';
 import '../models/user.dart';
 import '../services/api_service.dart';
 import 'technician_dashboard.dart';
+import 'otp_verification_screen.dart';
 
 class RegisterTechnicianScreen extends StatefulWidget {
   const RegisterTechnicianScreen({super.key});
@@ -56,7 +57,19 @@ class _RegisterTechnicianScreenState extends State<RegisterTechnicianScreen> {
       );
 
       if (!mounted) return;
-      _goToDashboard(result.user);
+
+      if (result.otpRequired) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => OtpVerificationScreen(
+              email: result.email,
+              role: 'technician',
+              initialDebugOtp: result.debugOtp,
+            ),
+          ),
+        );
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -79,6 +92,81 @@ class _RegisterTechnicianScreenState extends State<RegisterTechnicianScreen> {
       context,
       MaterialPageRoute(builder: (_) => TechnicianDashboard(initialUser: user)),
       (_) => false,
+    );
+    // Tampilkan popup welcome setelah navigasi selesai
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _showWelcomeDialog(user.name);
+    });
+  }
+
+  void _showWelcomeDialog(String name) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => Dialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 80,
+                height: 80,
+                decoration: BoxDecoration(
+                  color: Colors.orange.withOpacity(0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.engineering_outlined,
+                  size: 44,
+                  color: Colors.orange,
+                ),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'Selamat Bergabung, $name! 🎉',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'Akun mitra teknisi kamu berhasil dibuat.\nSiap untuk menerima dan menyelesaikan tugas servis dari pelanggan!',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 14,
+                  color: AppColors.textSecondary,
+                  height: 1.5,
+                ),
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.orange,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: const Text(
+                    'Mulai Bertugas',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
