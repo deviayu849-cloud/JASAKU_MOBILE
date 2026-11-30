@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
 import '../models/user.dart';
 import '../services/api_service.dart';
+import '../widgets/registration_captcha.dart';
 import 'customer_dashboard.dart';
 import 'otp_verification_screen.dart';
 
@@ -15,6 +16,7 @@ class RegisterScreen extends StatefulWidget {
 
 class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _captchaKey = GlobalKey<RegistrationCaptchaState>();
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
@@ -37,7 +39,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _register() async {
-    if (!_formKey.currentState!.validate()) return;
+    final formIsValid = _formKey.currentState!.validate();
+    final captchaIsValid = _captchaKey.currentState!.verify();
+    if (!formIsValid || !captchaIsValid) return;
 
     setState(() => _isLoading = true);
     try {
@@ -299,6 +303,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               return _passwordValidator(value);
                             },
                           ),
+                          const SizedBox(height: 16),
+                          RegistrationCaptcha(key: _captchaKey),
                           const SizedBox(height: 24),
                           FilledButton(
                             onPressed: _isLoading ? null : _register,

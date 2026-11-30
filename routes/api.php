@@ -27,6 +27,13 @@ Route::post('/google-login-mobile', [AuthController::class, 'googleLoginMobile']
 
 // Authenticated Endpoints
 Route::middleware('auth:sanctum')->group(function () {
+    Route::prefix('ai/conversations')->middleware(['customer', 'throttle:10,1'])->group(function () {
+        Route::get('/', [\App\Http\Controllers\Api\AiChatController::class, 'index']);
+        Route::post('/', [\App\Http\Controllers\Api\AiChatController::class, 'store']);
+        Route::get('/{conversation}', [\App\Http\Controllers\Api\AiChatController::class, 'show'])->whereUuid('conversation');
+        Route::post('/{conversation}/messages', [\App\Http\Controllers\Api\AiChatController::class, 'send'])->whereUuid('conversation');
+        Route::delete('/{conversation}', [\App\Http\Controllers\Api\AiChatController::class, 'destroy'])->whereUuid('conversation');
+    });
     Route::get(
     '/notifications',
     [NotificationController::class, 'index']
