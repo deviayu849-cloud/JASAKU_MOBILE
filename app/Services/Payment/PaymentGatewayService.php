@@ -230,6 +230,7 @@ class PaymentGatewayService
                 'e_wallet' => 'E-Wallet (Midtrans)',
                 'credit_card' => 'Kartu Kredit (Midtrans)',
                 'check' => 'Cek',
+                'qris' => 'QRIS',
             ],
         ];
     }

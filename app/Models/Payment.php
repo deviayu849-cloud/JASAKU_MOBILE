@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $id - Primary key
  * @property int $invoice_id - Foreign key ke invoice yang dibayar
  * @property decimal $amount - Nominal pembayaran (bisa partial)
- * @property string $payment_method - Metode: cash, bank_transfer, credit_card, e_wallet, check
+ * @property string $payment_method - Metode: cash, bank_transfer, credit_card, e_wallet, check, qris
  * @property string|null $reference_number - Reference: bank ref, check number, CC ID
  * @property string|null $payment_proof - File path ke bukti pembayaran
  * @property datetime|null $submitted_date - Saat customer submit payment

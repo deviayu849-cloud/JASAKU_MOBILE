@@ -44,16 +44,17 @@ class Booking extends Model
      * @var array<int, string>
      */
     protected $fillable = [
-        'customer_id',      // ID pelanggan yang booking
-        'service_id',       // ID layanan yang dipesan
-        'technician_id',    // ID teknisi yang ditugaskan (nullable)
-        'scheduled_date',   // Tanggal & waktu jadwal servis
-        'notes',            // Catatan/keterangan dari customer
-        'status',           // Status booking
-        'total_price',      // Harga total (bisa berbeda dari service.price jika ada adjustments)
-        'completion_notes', // Catatan hasil servis dari teknisi
-    ];
-
+    'customer_id',          // ID pelanggan yang booking
+    'service_id',           // ID layanan yang dipesan
+    'technician_id',        // ID teknisi yang ditugaskan (nullable)
+    'scheduled_date',       // Tanggal & waktu jadwal servis
+    'service_location',     // Alamat lokasi servis
+    'notes',                // Catatan/keterangan dari customer
+    'status',               // Status booking
+    'total_price',          // Harga total
+    'completion_notes',     // Catatan hasil servis dari teknisi
+    'cancellation_reason',  // Alasan pembatalan/penolakan
+];
     /**
      * Type casting untuk kolom tertentu
      * 

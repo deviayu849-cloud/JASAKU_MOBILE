@@ -37,6 +37,7 @@ class Service extends Model
         'description',       // Deskripsi panjang
         'price',             // Harga service
         'duration_minutes',  // Berapa lama service ini (dalam menit)
+        'category',          // Kategori layanan (contoh: AC, Gadget)
     ];
 
     /**
