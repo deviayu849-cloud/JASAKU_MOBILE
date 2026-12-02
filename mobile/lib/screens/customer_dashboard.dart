@@ -11,7 +11,9 @@ import '../utils/formatters.dart';
 import '../widgets/app_empty_state.dart';
 import '../widgets/app_section_header.dart';
 import '../widgets/app_status_badge.dart';
+import '../widgets/ai_assistant_card.dart';
 import '../widgets/booking_card.dart';
+import 'ai_chat_screen.dart';
 import 'login_screen.dart';
 import 'order_page.dart';
 import 'service_catalog_page.dart';
@@ -521,6 +523,13 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
 
           // 2. KATEGORI LAYANAN UNGGULAN
           _quickCategorySection(),
+          const SizedBox(height: 20),
+
+          AiAssistantCard(
+            onTap: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(builder: (_) => const AiChatScreen()),
+            ),
+          ),
           const SizedBox(height: 20),
 
           // 3. BANNER TAGIHAN BELUM BAYAR (muncul jika ada)

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -5,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/app_config.dart';
 import '../models/booking.dart';
+import '../models/ai_chat_turn.dart';
 import '../models/invoice.dart';
 import '../models/payment.dart';
 import '../models/service_item.dart';
@@ -61,6 +63,60 @@ class OtpRequiredException implements Exception {
 }
 
 class ApiService {
+  static Future<Map<String, dynamic>> _aiRequest(
+    String path, {
+    Map<String, dynamic>? body,
+  }) async {
+    try {
+      final headers = await _headers(auth: true);
+      final request = body == null
+          ? http.get(_uri(path), headers: headers)
+          : http.post(_uri(path), headers: headers, body: jsonEncode(body));
+      final response = await request.timeout(const Duration(seconds: 35));
+      final data = _decode(response);
+      _throwIfNeeded(response, data);
+      return data;
+    } on TimeoutException {
+      throw ApiException('Balasan terlalu lama. Coba kirim ulang pesan yang sama.');
+    } on http.ClientException {
+      throw ApiException('Koneksi ke server terputus. Periksa jaringan dan coba lagi.');
+    } on FormatException {
+      throw ApiException('Balasan server tidak dapat dibaca. Coba lagi nanti.');
+    }
+  }
+
+  static Future<(String?, List<AiChatTurn>)> getLatestAiChat() async {
+    final conversations = await _aiRequest('/ai/conversations');
+    final items = conversations['data'] as List;
+    if (items.isEmpty) return (null, <AiChatTurn>[]);
+    final id = items.first['id'] as String;
+    final turns = <AiChatTurn>[];
+    for (var page = 1; page <= 3; page++) {
+      final history = await _aiRequest('/ai/conversations/$id?page=$page');
+      turns.addAll((history['data'] as List).map(
+        (item) => AiChatTurn.fromJson(item as Map<String, dynamic>),
+      ));
+      if (history['next_page_url'] == null) break;
+    }
+    return (id, turns);
+  }
+
+  static Future<String> createAiConversation() async {
+    final result = await _aiRequest('/ai/conversations', body: {});
+    return result['data']['id'] as String;
+  }
+
+  static Future<AiChatTurn> sendAiMessage(
+    String conversationId,
+    AiChatTurn turn,
+  ) async {
+    final result = await _aiRequest(
+      '/ai/conversations/$conversationId/messages',
+      body: {'request_id': turn.requestId, 'message': turn.message},
+    );
+    return AiChatTurn.fromJson(result['data'] as Map<String, dynamic>);
+  }
+
   static Uri _uri(String path) => Uri.parse('${AppConfig.baseUrl}$path');
 
   static Future<Map<String, String>> _headers({bool auth = false}) async {
