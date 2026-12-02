@@ -9,54 +9,62 @@ use Illuminate\Database\Seeder;
 
 class InvoiceSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
-        // Get all bookings that don't have invoices yet
-        $bookings = Booking::doesntHave('invoice')->get();
+        $testNotes = [
+            'Pemesanan untuk pengujian invoice unpaid',
+            'Pemesanan untuk pengujian invoice overdue',
+            'Pemesanan untuk pengujian invoice upcoming due',
+            'Pemesanan untuk pengujian invoice soon due',
+        ];
+
+        $bookings = Booking::with('service')
+            ->whereIn('notes', $testNotes)
+            ->whereDoesntHave('invoice')
+            ->orderBy('id')
+            ->get();
 
         $counter = 1;
+
         foreach ($bookings as $booking) {
+            // Lewati booking jika layanan tidak ditemukan.
+            if (!$booking->service) {
+                continue;
+            }
+
             $subtotal = $booking->service->price;
-            $tax = $subtotal * 0.1; // 10% tax
+            $tax = $subtotal * 0.1;
             $total = $subtotal + $tax;
 
-            // Determine due_date_offset and status based on booking index
-            $offset = $counter;
-            
-            if ($offset === 1) {
-                // Invoice unpaid (recent) - due in 7 days
-                $due_date = Carbon::now()->addDays(7);
+            if ($counter === 1) {
+                $dueDate = Carbon::now()->addDays(7);
                 $status = 'issued';
-            } elseif ($offset === 2) {
-                // Invoice overdue - was due 5 days ago
-                $due_date = Carbon::now()->subDays(5);
+            } elseif ($counter === 2) {
+                $dueDate = Carbon::now()->subDays(5);
                 $status = 'overdue';
-            } elseif ($offset === 3) {
-                // Invoice upcoming due - due in 2 days
-                $due_date = Carbon::now()->addDays(2);
+            } elseif ($counter === 3) {
+                $dueDate = Carbon::now()->addDays(2);
                 $status = 'issued';
             } else {
-                // Invoice soon due - due in 1 day
-                $due_date = Carbon::now()->addDays(1);
+                $dueDate = Carbon::now()->addDays(1);
                 $status = 'issued';
             }
 
-            // Generate invoice number
-            $invoiceNumber = 'INV-' . Carbon::now()->format('Ymd') . '-' . str_pad($counter, 3, '0', STR_PAD_LEFT);
+            $invoiceNumber = 'INV-' . Carbon::now()->format('Ymd') . '-' .
+                str_pad($counter, 3, '0', STR_PAD_LEFT);
 
-            Invoice::create([
-                'booking_id' => $booking->id,
-                'invoice_number' => $invoiceNumber,
-                'subtotal' => $subtotal,
-                'tax' => $tax,
-                'total' => $total,
-                'status' => $status,
-                'due_date' => $due_date,
-                'paid_date' => null,
-            ]);
+            Invoice::firstOrCreate(
+                ['booking_id' => $booking->id],
+                [
+                    'invoice_number' => $invoiceNumber,
+                    'subtotal' => $subtotal,
+                    'tax' => $tax,
+                    'total' => $total,
+                    'status' => $status,
+                    'due_date' => $dueDate,
+                    'paid_date' => null,
+                ]
+            );
 
             $counter++;
         }
