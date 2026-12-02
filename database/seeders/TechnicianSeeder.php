@@ -3,7 +3,10 @@
 namespace Database\Seeders;
 
 use App\Models\Technician;
+use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 
 class TechnicianSeeder extends Seeder
 {
@@ -55,17 +58,55 @@ class TechnicianSeeder extends Seeder
             ],
         ];
 
-        foreach ($technicians as $technician) {
-            Technician::create($technician);
+        DB::transaction(function () use ($technicians) {
+            foreach ($technicians as $data) {
 
-            // make a matching user account so technician can login
-            \App\Models\User::create([
-                'name' => $technician['name'],
-                'email' => $technician['email'],
-                'password' => \Illuminate\Support\Facades\Hash::make('password'),
-                'role' => 'technician',
-                'email_verified_at' => now(),
-            ]);
-        }
+                // Cari akun User berdasarkan email.
+                $user = User::firstOrNew([
+                    'email' => $data['email'],
+                ]);
+
+                // Buat akun hanya jika belum tersedia.
+                if (!$user->exists) {
+                    $user->name = $data['name'];
+                    $user->password = Hash::make('password');
+                    $user->role = 'technician';
+                    $user->email_verified_at = now();
+                    $user->save();
+                }
+
+                // Pastikan akun tersebut memang teknisi.
+                if ($user->role !== 'technician') {
+                    throw new \RuntimeException(
+                        'Role User bukan technician: ' . $data['email']
+                    );
+                }
+
+                // Cari profil teknisi berdasarkan email.
+                $technician = Technician::firstOrNew([
+                    'email' => $data['email'],
+                ]);
+
+                // Buat profil hanya jika belum tersedia.
+                if (!$technician->exists) {
+                    $technician->fill($data);
+                }
+
+                // Jangan menimpa hubungan dengan User lain.
+                if (
+                    $technician->user_id !== null &&
+                    $technician->user_id != $user->id
+                ) {
+                    throw new \RuntimeException(
+                        'Profil teknisi sudah terhubung ke User lain: '
+                        . $data['email']
+                    );
+                }
+
+                // Hubungkan profil dengan akun User.
+                $technician->user_id = $user->id;
+                $technician->save();
+            }
+        });
     }
 }

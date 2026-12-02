@@ -7,9 +7,6 @@ use Illuminate\Database\Seeder;
 
 class CustomerSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
         $customers = [
@@ -55,8 +52,11 @@ class CustomerSeeder extends Seeder
             ],
         ];
 
-        foreach ($customers as $customer) {
-            Customer::create($customer);
+        foreach ($customers as $data) {
+            Customer::firstOrCreate(
+                ['email' => $data['email']],
+                $data
+            );
         }
     }
 }

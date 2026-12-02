@@ -7,9 +7,6 @@ use Illuminate\Database\Seeder;
 
 class ServiceSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
         $services = [
@@ -57,8 +54,27 @@ class ServiceSeeder extends Seeder
             ],
         ];
 
-        foreach ($services as $service) {
-            Service::create($service);
-        }
+        foreach ($services as $serviceData) {
+    // Prioritaskan layanan yang masih aktif.
+    $activeService = Service::where('name', $serviceData['name'])
+        ->first();
+
+    if ($activeService) {
+        continue;
+    }
+
+    // Jika tidak ada yang aktif, cari layanan Soft Deleted.
+    $deletedService = Service::onlyTrashed()
+        ->where('name', $serviceData['name'])
+        ->first();
+
+    if ($deletedService) {
+        $deletedService->restore();
+        continue;
+    }
+
+    // Buat layanan hanya jika benar-benar belum ada.
+    Service::create($serviceData + ['category' => 'AC']);
+}
     }
 }

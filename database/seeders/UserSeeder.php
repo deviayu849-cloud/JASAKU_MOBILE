@@ -8,114 +8,87 @@ use Illuminate\Support\Facades\Hash;
 
 class UserSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     * 
-     * Creates test accounts for all roles:
-     * - Admin (2 accounts)
-     * - Customer (4 accounts)
-     * - Technician (5 accounts)
-     */
     public function run(): void
     {
-        // ============================================
-        // ADMIN ACCOUNTS (2)
-        // ============================================
-        
-        User::create([
-            'name' => 'Admin Super',
-            'email' => 'admin@jasaku.com',
-            'password' => Hash::make('Admin@123456'),
-            'role' => 'admin',
-            'email_verified_at' => now(),
-        ]);
+        $users = [
+            [
+                'name' => 'Admin Super',
+                'email' => 'admin@jasaku.com',
+                'password' => 'Admin@123456',
+                'role' => 'admin',
+            ],
+            [
+                'name' => 'Admin Secondary',
+                'email' => 'admin2@jasaku.com',
+                'password' => 'SecurePass123!',
+                'role' => 'admin',
+            ],
+            [
+                'name' => 'Customer One',
+                'email' => 'customer1@example.com',
+                'password' => 'Customer@123',
+                'role' => 'customer',
+            ],
+            [
+                'name' => 'Budi Customer',
+                'email' => 'budi@example.com',
+                'password' => 'Budi@12345',
+                'role' => 'customer',
+            ],
+            [
+                'name' => 'Siti Customer',
+                'email' => 'siti@example.com',
+                'password' => 'Siti@12345',
+                'role' => 'customer',
+            ],
+            [
+                'name' => 'Test Customer',
+                'email' => 'test.customer@example.com',
+                'password' => 'TestPass@123',
+                'role' => 'customer',
+            ],
+            [
+                'name' => 'Ahmad Teknisi',
+                'email' => 'ahmad.teknisi@provider.com',
+                'password' => 'TechPass@123',
+                'role' => 'technician',
+            ],
+            [
+                'name' => 'Budi Service',
+                'email' => 'budi.service@provider.com',
+                'password' => 'Service@123',
+                'role' => 'technician',
+            ],
+            [
+                'name' => 'Doni Maintenance',
+                'email' => 'doni.maintenance@provider.com',
+                'password' => 'Maintain@123',
+                'role' => 'technician',
+            ],
+            [
+                'name' => 'Roni Junior',
+                'email' => 'roni.junior@provider.com',
+                'password' => 'Junior@123',
+                'role' => 'technician',
+            ],
+            [
+                'name' => 'Hendra Professional',
+                'email' => 'hendra.pro@provider.com',
+                'password' => 'ProTech@123',
+                'role' => 'technician',
+            ],
+        ];
 
-        User::create([
-            'name' => 'Admin Secondary',
-            'email' => 'admin2@jasaku.com',
-            'password' => Hash::make('SecurePass123!'),
-            'role' => 'admin',
-            'email_verified_at' => now(),
-        ]);
-
-        // ============================================
-        // CUSTOMER ACCOUNTS (4)
-        // ============================================
-        
-        User::create([
-            'name' => 'Customer One',
-            'email' => 'customer1@example.com',
-            'password' => Hash::make('Customer@123'),
-            'role' => 'customer',
-            'email_verified_at' => now(),
-        ]);
-
-        User::create([
-            'name' => 'Budi Customer',
-            'email' => 'budi@example.com',
-            'password' => Hash::make('Budi@12345'),
-            'role' => 'customer',
-            'email_verified_at' => now(),
-        ]);
-
-        User::create([
-            'name' => 'Siti Customer',
-            'email' => 'siti@example.com',
-            'password' => Hash::make('Siti@12345'),
-            'role' => 'customer',
-            'email_verified_at' => now(),
-        ]);
-
-        User::create([
-            'name' => 'Test Customer',
-            'email' => 'test.customer@example.com',
-            'password' => Hash::make('TestPass@123'),
-            'role' => 'customer',
-            'email_verified_at' => now(),
-        ]);
-
-        // ============================================
-        // TECHNICIAN ACCOUNTS (5)
-        // ============================================
-        
-        User::create([
-            'name' => 'Ahmad Teknisi',
-            'email' => 'ahmad.teknisi@provider.com',
-            'password' => Hash::make('TechPass@123'),
-            'role' => 'technician',
-            'email_verified_at' => now(),
-        ]);
-
-        User::create([
-            'name' => 'Budi Service',
-            'email' => 'budi.service@provider.com',
-            'password' => Hash::make('Service@123'),
-            'role' => 'technician',
-            'email_verified_at' => now(),
-        ]);
-
-        User::create([
-            'name' => 'Doni Maintenance',
-            'email' => 'doni.maintenance@provider.com',
-            'password' => Hash::make('Maintain@123'),
-            'role' => 'technician',
-            'email_verified_at' => now(),
-        ]);
-
-        User::create([
-            'name' => 'Roni Junior',
-            'email' => 'roni.junior@provider.com',
-            'password' => Hash::make('Junior@123'),
-            'role' => 'technician',
-            'email_verified_at' => now(),
-        ]);
-
-        User::create([
-            'name' => 'Hendra Professional',
-            'email' => 'hendra.pro@provider.com',
-            'password' => Hash::make('ProTech@123'),
-            'role' => 'technician',
-            'email_verified_at' => now(),
-        ]);
+        foreach ($users as $data) {
+            User::firstOrCreate(
+                ['email' => $data['email']],
+                [
+                    'name' => $data['name'],
+                    'password' => Hash::make($data['password']),
+                    'role' => $data['role'],
+                    'email_verified_at' => now(),
+                ]
+            );
+        }
     }
 }
