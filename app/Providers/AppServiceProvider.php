@@ -3,8 +3,7 @@
 namespace App\Providers;
 
 use App\Models\Booking;
-use App\Models\Transaction;
-use App\Observers\TransactionObserver;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\Route;
 
@@ -23,6 +22,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Paginator::useBootstrapFive();
+
         /**
          * Route Model Binding untuk Booking
          * 
@@ -33,12 +34,5 @@ class AppServiceProvider extends ServiceProvider
         Route::bind('booking', function ($id) {
             return Booking::withTrashed()->find($id);
         });
-
-        /**
-         * Model Observers
-         * 
-         * Register observers untuk menangani model events
-         */
-        Transaction::observe(TransactionObserver::class);
     }
 }

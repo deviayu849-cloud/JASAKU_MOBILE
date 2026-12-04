@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\CaptchaService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -66,6 +67,35 @@ use Illuminate\Validation\Rule;
  */
 class ProfileController extends Controller
 {
+    private const FORGOT_PASSWORD_SESSION_KEY = 'profile_forgot_password_verified';
+    private const FORGOT_PASSWORD_TTL_SECONDS = 600;
+
+    public function __construct(private readonly CaptchaService $captchaService)
+    {
+    }
+
+    /**
+     * Check whether the current authenticated user has completed Step 1 (CAPTCHA).
+     */
+    private function hasValidForgotPasswordSession(Request $request): bool
+    {
+        $state = $request->session()->get(self::FORGOT_PASSWORD_SESSION_KEY);
+
+        if (!is_array($state) || empty($state['user_id']) || empty($state['expires_at'])) {
+            return false;
+        }
+
+        if ((int) $state['user_id'] !== (int) Auth::id()) {
+            return false;
+        }
+
+        if (now()->timestamp > (int) $state['expires_at']) {
+            $request->session()->forget(self::FORGOT_PASSWORD_SESSION_KEY);
+            return false;
+        }
+
+        return true;
+    }
     /**
      * Show form untuk change email address
      * 
@@ -193,6 +223,80 @@ class ProfileController extends Controller
     }
 
     /**
+     * Show 2-step Forgot Password wizard for authenticated user.
+     * Step 1: Verify CAPTCHA
+     * Step 2: Enter new password + confirmation
+     */
+    public function showForgotPassword(Request $request)
+    {
+        if ($request->boolean('restart')) {
+            $request->session()->forget(self::FORGOT_PASSWORD_SESSION_KEY);
+            return redirect()->route('profile.forgotPassword');
+        }
+
+        $step = $this->hasValidForgotPasswordSession($request) ? 2 : 1;
+
+        return view('profile.forgot-password', compact('step'));
+    }
+
+    /**
+     * Step 1: Verify CAPTCHA before unlocking Step 2 (new password form).
+     */
+    public function verifyForgotPasswordCaptcha(Request $request)
+    {
+        $request->validate([
+            'captcha' => [
+                'required',
+                'string',
+                function (string $attribute, mixed $value, \Closure $fail) {
+                    if (!$this->captchaService->verify((string) $value)) {
+                        $fail('Kode CAPTCHA tidak sesuai atau sudah kedaluwarsa.');
+                    }
+                },
+            ],
+        ], [
+            'captcha.required' => 'Kode CAPTCHA wajib diisi.',
+        ]);
+
+        $request->session()->put(self::FORGOT_PASSWORD_SESSION_KEY, [
+            'user_id' => Auth::id(),
+            'expires_at' => now()->addSeconds(self::FORGOT_PASSWORD_TTL_SECONDS)->timestamp,
+        ]);
+
+        return redirect()->route('profile.forgotPassword')
+            ->with('captcha_verified', 'Verifikasi CAPTCHA berhasil! Silakan masukkan password baru Anda.');
+    }
+
+    /**
+     * Step 2: Save new password after Step 1 CAPTCHA verification.
+     */
+    public function resetForgotPassword(Request $request)
+    {
+        if (!$this->hasValidForgotPasswordSession($request)) {
+            return redirect()->route('profile.forgotPassword')
+                ->withErrors(['captcha' => 'Sesi verifikasi CAPTCHA belum selesai atau sudah kedaluwarsa. Silakan ulangi Tahap 1.']);
+        }
+
+        $validated = $request->validate([
+            'password' => 'required|string|min:8|confirmed',
+        ], [
+            'password.required' => 'Password baru diperlukan.',
+            'password.min' => 'Password baru minimal 8 karakter.',
+            'password.confirmed' => 'Konfirmasi password baru tidak sesuai.',
+        ]);
+
+        $user = Auth::user();
+        $user->update([
+            'password' => Hash::make($validated['password']),
+        ]);
+
+        $request->session()->forget(self::FORGOT_PASSWORD_SESSION_KEY);
+
+        return redirect()->route('profile.editPassword')
+            ->with('success', 'Password baru berhasil disimpan! Silakan gunakan password baru Anda saat login berikutnya.');
+    }
+
+    /**
      * Show form untuk edit profile (name, contact, address)
      * 
      * Different form untuk customer vs admin:
@@ -251,34 +355,34 @@ class ProfileController extends Controller
         // Get current user
         $user = Auth::user();
 
-        // Validasi input (diubah menjadi nullable agar tidak wajib jika kosong)
+        // Role-specific validation
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'phone' => 'nullable|string|max:20',
-            'address' => 'nullable|string',
-            'city' => 'nullable|string',
-            'postal_code' => 'nullable|string|max:20',
+            'phone' => $user->role === 'customer' ? 'required|string|max:20' : 'nullable',
+            'address' => $user->role === 'customer' ? 'required|string' : 'nullable',
+            'city' => $user->role === 'customer' ? 'nullable|string' : 'nullable',
+            'postal_code' => $user->role === 'customer' ? 'nullable|string|max:20' : 'nullable',
         ]);
 
         // Update User table (name)
         $user->update(['name' => $validated['name']]);
 
-        // Update atau Buat Customer record jika role customer
+        // Update Customer table jika customer role
         if ($user->role === 'customer') {
-            $customer = \App\Models\Customer::firstOrNew(['email' => $user->email]);
-            
-            $customer->name = $validated['name'];
-            $customer->phone = $validated['phone'] ?? $customer->phone;
-            $customer->address = $validated['address'] ?? $customer->address;
-            $customer->city = $validated['city'] ?? $customer->city;
-            $customer->postal_code = $validated['postal_code'] ?? $customer->postal_code;
-            $customer->save();
+            // Find customer by email (link to user)
+            $customer = \App\Models\Customer::where('email', $user->email)->first();
+            if ($customer) {
+                // Update customer address fields
+                $customer->update([
+                    'name' => $validated['name'],
+                    'phone' => $validated['phone'],
+                    'address' => $validated['address'],
+                    'city' => $validated['city'] ?? $customer->city,
+                    'postal_code' => $validated['postal_code'] ?? $customer->postal_code,
+                ]);
+            }
         }
 
-        // Return JSON untuk API Flutter
-        return response()->json([
-            'message' => 'Profil berhasil diperbarui.',
-            'user' => $user
-        ]);
+        return redirect()->back()->with('success', 'Profil berhasil diubah.');
     }
 }

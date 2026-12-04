@@ -1,117 +1,103 @@
 @extends('layouts.app')
 
 @section('title', 'Detail Teknisi')
+@section('page-title', 'Detail Teknisi')
 
 @section('content')
-    <div class="page-title">
-        <i class="bi bi-tools"></i>
-        <h1>Detail Teknisi - {{ $technician->name }}</h1>
+<div class="container-fluid">
+    <div class="page-header mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h1 class="h3 mb-1"><i class="bi bi-person-badge me-2"></i>{{ $technician->name }}</h1>
+                <small class="text-muted">Detail profil teknisi dan riwayat penugasan</small>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{{ route('technicians.edit', $technician) }}" class="btn btn-warning btn-sm">
+                    <i class="bi bi-pencil me-1"></i>Edit
+                </a>
+                <a href="{{ route('technicians.index') }}" class="btn btn-outline-secondary btn-sm">
+                    <i class="bi bi-arrow-left me-1"></i>Kembali
+                </a>
+            </div>
+        </div>
     </div>
 
-    <div class="row">
-        <div class="col-lg-4">
-            <div class="card">
-                <div class="card-header">
-                    <i class="bi bi-info-circle"></i> Informasi Teknisi
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent">
+                    <h2 class="h6 mb-0 fw-bold">Informasi Teknisi</h2>
                 </div>
                 <div class="card-body">
-                    <table class="table table-sm">
-                        <tr>
-                            <th>Nama:</th>
-                            <td>{{ $technician->name }}</td>
-                        </tr>
-                        <tr>
-                            <th>Email:</th>
-                            <td>{{ $technician->email }}</td>
-                        </tr>
-                        <tr>
-                            <th>Telepon:</th>
-                            <td>{{ $technician->phone }}</td>
-                        </tr>
-                        <tr>
-                            <th>Spesialisasi:</th>
-                            <td>{{ $technician->specialization }}</td>
-                        </tr>
-                        <tr>
-                            <th>Alamat:</th>
-                            <td>{{ $technician->address ?? '-' }}</td>
-                        </tr>
-                        <tr>
-                            <th>Status:</th>
-                            <td>
-                                <span class="badge @if($technician->status === 'available') bg-success @elseif($technician->status === 'busy') bg-warning @else bg-danger @endif">
-                                    {{ ucfirst($technician->status) }}
-                                </span>
-                            </td>
-                        </tr>
-                    </table>
-                    <div class="d-flex gap-2">
-                        <a href="{{ route('technicians.edit', $technician) }}" class="btn btn-sm btn-warning">
-                            <i class="bi bi-pencil"></i> Edit
-                        </a>
-                        <a href="{{ route('technicians.index') }}" class="btn btn-sm btn-secondary">
-                            <i class="bi bi-arrow-left"></i> Kembali
-                        </a>
-                    </div>
+                    <dl class="row mb-0">
+                        <dt class="col-sm-4 text-muted">Nama</dt>
+                        <dd class="col-sm-8 fw-semibold">{{ $technician->name }}</dd>
+
+                        <dt class="col-sm-4 text-muted">Email</dt>
+                        <dd class="col-sm-8">{{ $technician->email }}</dd>
+
+                        <dt class="col-sm-4 text-muted">Telepon</dt>
+                        <dd class="col-sm-8">{{ $technician->phone }}</dd>
+
+                        <dt class="col-sm-4 text-muted">Spesialisasi</dt>
+                        <dd class="col-sm-8"><span class="badge bg-primary">{{ $technician->specialization }}</span></dd>
+
+                        <dt class="col-sm-4 text-muted">Status</dt>
+                        <dd class="col-sm-8">
+                            @if($technician->status === 'available')
+                                <span class="badge bg-success">Tersedia</span>
+                            @elseif($technician->status === 'busy')
+                                <span class="badge bg-warning text-dark">Sedang Bertugas</span>
+                            @else
+                                <span class="badge bg-secondary">Tidak Aktif</span>
+                            @endif
+                        </dd>
+
+                        <dt class="col-sm-4 text-muted">Alamat</dt>
+                        <dd class="col-sm-8 mb-0">{{ $technician->address ?: '-' }}</dd>
+                    </dl>
                 </div>
             </div>
         </div>
 
-        <div class="col-lg-8">
-            <div class="card">
-                <div class="card-header">
-                    <i class="bi bi-calendar-check"></i> Riwayat Pekerjaan
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent">
+                    <h2 class="h6 mb-0 fw-bold">Riwayat Pemesanan Ditangani</h2>
                 </div>
-                <div class="card-body">
+                <div class="card-body p-0">
                     @if($bookings->isEmpty())
-                        <p class="text-muted mb-0">Tidak ada pekerjaan.</p>
+                        <div class="text-center py-4 text-muted small">Belum ada riwayat pemesanan untuk teknisi ini.</div>
                     @else
                         <div class="table-responsive">
-                            <table class="table table-hover">
+                            <table class="table table-hover align-middle mb-0">
                                 <thead>
                                     <tr>
+                                        <th>ID</th>
                                         <th>Pelanggan</th>
                                         <th>Layanan</th>
-                                        <th>Tanggal Jadwal</th>
-                                        <th>Harga</th>
+                                        <th>Jadwal</th>
                                         <th>Status</th>
-                                        <th>Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @foreach($bookings as $booking)
                                         <tr>
-                                            <td>{{ $booking->customer->name }}</td>
-                                            <td>{{ $booking->service->name }}</td>
-                                            <td>{{ $booking->scheduled_date->format('d/m/Y H:i') }}</td>
-                                            <td>Rp {{ number_format($booking->total_price, 0, ',', '.') }}</td>
-                                            <td>
-                                                <span class="badge @switch($booking->status)
-                                                    @case('pending') pending @break
-                                                    @case('confirmed') confirmed @break
-                                                    @case('in_progress') in_progress @break
-                                                    @case('completed') completed @break
-                                                    @case('cancelled') cancelled @break
-                                                @endswitch">
-                                                    {{ ucfirst(str_replace('_', ' ', $booking->status)) }}
-                                                </span>
-                                            </td>
-                                            <td>
-                                                <a href="{{ route('bookings.show', $booking) }}" class="btn btn-sm btn-outline-primary">
-                                                    <i class="bi bi-eye"></i>
-                                                </a>
-                                            </td>
+                                            <td><a href="{{ route('bookings.show', $booking) }}">#{{ $booking->id }}</a></td>
+                                            <td>{{ $booking->customer?->name ?? '-' }}</td>
+                                            <td>{{ $booking->service?->name ?? '-' }}</td>
+                                            <td>{{ $booking->scheduled_date?->format('d/m/Y H:i') ?? '-' }}</td>
+                                            <td><span class="badge {{ $booking->status }}">{{ ucfirst(str_replace('_', ' ', $booking->status)) }}</span></td>
                                         </tr>
                                     @endforeach
                                 </tbody>
                             </table>
                         </div>
-                        <div class="d-flex justify-content-center">
-                            {{ $bookings->links('pagination::bootstrap-5') }}
-                        </div>
+                        <div class="p-3 d-flex justify-content-center">{{ $bookings->links() }}</div>
                     @endif
                 </div>
             </div>
         </div>
     </div>
+</div>
 @endsection

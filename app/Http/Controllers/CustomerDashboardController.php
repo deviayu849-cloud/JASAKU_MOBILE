@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Booking;
 use App\Models\Customer;
 use App\Models\Invoice;
+use App\Services\FinancialSummaryService;
 use Illuminate\Support\Facades\Auth;
 
 /**
@@ -92,34 +93,16 @@ class CustomerDashboardController extends Controller
         // Get currently authenticated user
         $user = Auth::user();
         
-        // Find customer record by matching email
-        // Use withoutTrashed() to include soft-deleted records if needed
-        // Use case-insensitive search
-        $customer = Customer::where('email', $user->email)->first();
-
-        // If customer doesn't exist, check soft-deleted records
-        if (!$customer) {
-            $customer = Customer::withTrashed()
-                ->where('email', $user->email)
-                ->first();
-            
-            // Restore if it was soft-deleted
-            if ($customer && $customer->deleted_at) {
-                $customer->restore();
-            }
-        }
-
-        // If still no customer, create one from the authenticated user
-        if (!$customer) {
-            $customer = Customer::create([
-                'name' => $user->name,
-                'email' => $user->email,
+        // Find or create customer record by matching email
+        // Ensures authenticated customer users never encounter 404 if profile row was unseeded
+        $customer = Customer::firstOrCreate(
+            ['email' => $user->email],
+            [
+                'name' => $user->name ?? 'Pelanggan',
                 'phone' => '',
                 'address' => '',
-                'city' => '',
-                'postal_code' => '',
-            ]);
-        }
+            ]
+        );
 
         // ===== STATISTICS =====
         
@@ -145,6 +128,7 @@ class CustomerDashboardController extends Controller
         $totalExpense = Invoice::whereIn('booking_id', $customer->bookings()->pluck('id'))
             ->where('status', 'paid')
             ->sum('total');
+        $expensePeriods = (new FinancialSummaryService())->customerExpenses($customer->id);
 
         // ===== RECENT BOOKINGS =====
         
@@ -193,6 +177,7 @@ class CustomerDashboardController extends Controller
             'completedBookings' => $completedBookings,
             'pendingBookings' => $pendingBookings,
             'totalExpense' => $totalExpense,
+            'expensePeriods' => $expensePeriods,
             'recentBookings' => $recentBookings,
             'unpaidInvoices' => $unpaidInvoices->take(3),  // Take only 3 for sidebar
             'overdueInvoices' => $overdueInvoices,

@@ -234,14 +234,21 @@ class ApiService {
 
 
   static Future<AuthResult> login(String email, String password) async {
-    final response = await http.post(
-      _uri('/login'),
-      headers: await _headers(),
-      body: jsonEncode({
-        'email': email.trim(),
-        'password': password,
-      }),
-    );
+    final response = await http
+        .post(
+          _uri('/login'),
+          headers: await _headers(),
+          body: jsonEncode({
+            'email': email.trim(),
+            'password': password,
+          }),
+        )
+        .timeout(
+          const Duration(seconds: 15),
+          onTimeout: () => throw ApiException(
+            'Koneksi ke server timeout (${AppConfig.baseUrl}). Pastikan server Laravel berjalan dan IP sudah sesuai.',
+          ),
+        );
 
     final data = _decode(response);
     if (response.statusCode == 403 && data['otp_required'] == true) {
@@ -263,7 +270,9 @@ class ApiService {
 
     await saveSession(result.user, result.token);
 
-    await NotificationService.syncFcmToken();
+    try {
+      await NotificationService.syncFcmToken().timeout(const Duration(seconds: 5));
+    } catch (_) {}
 
     return result;
   }
@@ -483,6 +492,26 @@ class ApiService {
     return user;
   }
 
+  static Future<User> updateEmail({
+    required String email,
+    required String password,
+  }) async {
+    final response = await http.post(
+      _uri('/change-email'),
+      headers: await _headers(auth: true),
+      body: jsonEncode({
+        'email': email.trim(),
+        'password': password,
+      }),
+    );
+    final data = _decode(response);
+    _throwIfNeeded(response, data);
+    final user = User.fromJson(data['user'] as Map<String, dynamic>);
+    final token = await getToken();
+    if (token != null) await saveSession(user, token);
+    return user;
+  }
+
   static Future<void> updatePassword(String currentPassword,
       String newPassword,) async {
     final response = await http.post(
@@ -611,6 +640,32 @@ class ApiService {
       headers: await _headers(auth: true),
       body: jsonEncode({
         'scheduled_date': formattedDate,
+      }),
+    );
+
+    final data = _decode(response);
+    _throwIfNeeded(response, data);
+    return Booking.fromJson(data['booking'] as Map<String, dynamic>);
+  }
+
+  static Future<Booking> updateBooking({
+    required int bookingId,
+    required int serviceId,
+    int? technicianId,
+    required DateTime scheduledDate,
+    String? notes,
+  }) async {
+    final formattedDate =
+        '${scheduledDate.year.toString().padLeft(4, '0')}-${scheduledDate.month.toString().padLeft(2, '0')}-${scheduledDate.day.toString().padLeft(2, '0')} ${scheduledDate.hour.toString().padLeft(2, '0')}:${scheduledDate.minute.toString().padLeft(2, '0')}:00';
+
+    final response = await http.put(
+      _uri('/bookings/$bookingId'),
+      headers: await _headers(auth: true),
+      body: jsonEncode({
+        'service_id': serviceId,
+        'technician_id': technicianId,
+        'scheduled_date': formattedDate,
+        'notes': notes,
       }),
     );
 
@@ -836,5 +891,153 @@ class ApiService {
       technicians.first
       as Map<String, dynamic>,
     );
+  }
+
+  // =========================================================================
+  // SETORAN PPN (TAX REMITTANCES) — TEKNISI & ADMIN
+  // =========================================================================
+
+  static Future<Map<String, dynamic>> getTechnicianTaxRemittances() async {
+    final response = await http.get(
+      _uri('/technician/tax-remittances'),
+      headers: await _headers(auth: true),
+    );
+    final data = _decode(response);
+    _throwIfNeeded(response, data);
+    return data;
+  }
+
+  static Future<Map<String, dynamic>> submitTechnicianTaxRemittance({
+    required int id,
+    required String filePath,
+    String? transferReference,
+    String? notes,
+  }) async {
+    final token = await getToken();
+    final request = http.MultipartRequest(
+      'POST',
+      _uri('/technician/tax-remittances/$id/submit'),
+    );
+    request.headers['Accept'] = 'application/json';
+    if (token != null) {
+      request.headers['Authorization'] = 'Bearer $token';
+    }
+    if (transferReference != null && transferReference.trim().isNotEmpty) {
+      request.fields['transfer_reference'] = transferReference.trim();
+    }
+    if (notes != null && notes.trim().isNotEmpty) {
+      request.fields['notes'] = notes.trim();
+    }
+    request.files.add(
+      await http.MultipartFile.fromPath('transfer_proof', filePath),
+    );
+    final streamed = await request.send();
+    final response = await http.Response.fromStream(streamed);
+    final data = _decode(response);
+    _throwIfNeeded(response, data);
+    return data;
+  }
+
+  static Future<Map<String, dynamic>> getAdminTaxRemittances({
+    String? status,
+  }) async {
+    final query = (status != null && status.isNotEmpty) ? '?status=$status' : '';
+    final response = await http.get(
+      _uri('/admin/tax-remittances$query'),
+      headers: await _headers(auth: true),
+    );
+    final data = _decode(response);
+    _throwIfNeeded(response, data);
+    return data;
+  }
+
+  static Future<void> verifyAdminTaxRemittance(int id) async {
+    final response = await http.post(
+      _uri('/admin/tax-remittances/$id/verify'),
+      headers: await _headers(auth: true),
+    );
+    final data = _decode(response);
+    _throwIfNeeded(response, data);
+  }
+
+  static Future<void> rejectAdminTaxRemittance(int id, String reason) async {
+    final response = await http.post(
+      _uri('/admin/tax-remittances/$id/reject'),
+      headers: await _headers(auth: true),
+      body: jsonEncode({'rejection_reason': reason.trim()}),
+    );
+    final data = _decode(response);
+    _throwIfNeeded(response, data);
+  }
+
+  // =========================================================================
+  // LUPA PASSWORD (2 TAHAP: VERIFIKASI CAPTCHA -> PASSWORD BARU)
+  // =========================================================================
+
+  static Future<Map<String, dynamic>> getForgotPasswordCaptcha() async {
+    final response = await http.get(
+      _uri('/forgot-password/captcha'),
+      headers: await _headers(auth: true),
+    );
+    final data = _decode(response);
+    _throwIfNeeded(response, data);
+    return data;
+  }
+
+  static Future<String> verifyForgotPasswordCaptcha({
+    required String captchaToken,
+    required String captchaCode,
+  }) async {
+    final response = await http.post(
+      _uri('/forgot-password/verify-captcha'),
+      headers: await _headers(auth: true),
+      body: jsonEncode({
+        'captcha_token': captchaToken,
+        'captcha_code': captchaCode.trim(),
+      }),
+    );
+    final data = _decode(response);
+    _throwIfNeeded(response, data);
+    return data['reset_token']?.toString() ?? '';
+  }
+
+  static Future<void> resetForgotPassword({
+    required String resetToken,
+    required String password,
+    required String passwordConfirmation,
+  }) async {
+    final response = await http.post(
+      _uri('/forgot-password/reset'),
+      headers: await _headers(auth: true),
+      body: jsonEncode({
+        'reset_token': resetToken,
+        'password': password,
+        'password_confirmation': passwordConfirmation,
+      }),
+    );
+    final data = _decode(response);
+    _throwIfNeeded(response, data);
+  }
+
+  // =========================================================================
+  // CUSTOMER CHATBOT ASSISTANT (PERSIS WEB CustomerChatbotService)
+  // =========================================================================
+
+  static Future<Map<String, dynamic>> sendCustomerChatbotMessage(
+    String message, {
+    List<Map<String, String>> history = const [],
+  }) async {
+    final payload = <String, dynamic>{'message': message.trim()};
+    if (history.isNotEmpty) {
+      payload['history'] = history;
+    }
+    final response = await http.post(
+      _uri('/customer/chatbot/message'),
+      headers: await _headers(auth: true),
+      body: jsonEncode(payload),
+    );
+    final data = _decode(response);
+    _throwIfNeeded(response, data);
+    return data;
   }
 }

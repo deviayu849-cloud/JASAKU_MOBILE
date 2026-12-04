@@ -8,6 +8,7 @@ use App\Http\Resources\Api\PaymentResource;
 use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\Payment;
+use App\Models\TaxRemittance;
 use App\Models\Technician;
 use App\Models\Notification;
 use App\Services\NotificationService;
@@ -91,7 +92,7 @@ class InvoiceController extends Controller
 
         $validated = $request->validate([
             'amount' => 'required|numeric|min:1',
-            'payment_method' => 'required|string|in:cash,qris',
+            'payment_method' => 'required|string|in:cash,qris,bank_transfer,e_wallet',
             'reference_number' => 'nullable|string|max:100',
             'notes' => 'nullable|string|max:500',
             'payment_proof' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:20480',
@@ -116,6 +117,10 @@ class InvoiceController extends Controller
                 'status' => 'pending_approval',
                 'notes' => $validated['notes'] ?? null,
             ]);
+
+            if ($payment->payment_method === 'cash') {
+                TaxRemittance::ensureForCashPayment($payment);
+            }
         });
 
             Notification::create([

@@ -1,144 +1,66 @@
 @extends('layouts.app')
 
-@section('title', 'Pesanan Masuk - Technician')
+@section('title', 'Pesanan Masuk')
+@section('page-title', 'Pesanan Masuk')
 
 @section('content')
+<div class="container-fluid">
     <div class="page-title">
-        <i class="bi bi-calendar-check"></i>
-        <h1>Pesanan Masuk</h1>
+        <div class="page-title-icon"><i class="bi bi-calendar-check"></i></div>
+        <div>
+            <h1 class="h3 mb-1">Pesanan Masuk</h1>
+            <div class="text-muted">Pesanan servis yang ditugaskan kepada Anda.</div>
+        </div>
     </div>
 
-    @if($bookings->count() > 0)
-        <!-- Bookings Table -->
+    @if($bookings->isEmpty())
+        <div class="card border-0 shadow-sm">
+            <div class="card-body text-center py-5">
+                <i class="bi bi-inbox display-4 text-muted"></i>
+                <h2 class="h5 mt-3">Belum ada pesanan</h2>
+                <p class="text-muted mb-0">Pesanan yang ditugaskan kepada Anda akan tampil di sini.</p>
+            </div>
+        </div>
+    @else
         <div class="card border-0 shadow-sm">
             <div class="table-responsive">
-                <table class="table table-hover mb-0">
-                    <thead style="background: #f8f9fa;">
+                <table class="table align-middle mb-0">
+                    <thead>
                         <tr>
-                            <th style="width: 15%;">Tanggal</th>
-                            <th style="width: 25%;">Pelanggan</th>
-                            <th style="width: 20%;">Layanan</th>
-                            <th style="width: 15%;">Lokasi</th>
-                            <th style="width: 10%;">Status</th>
-                            <th style="width: 15%;">Aksi</th>
+                            <th>No.</th>
+                            <th>Layanan</th>
+                            <th>Pelanggan</th>
+                            <th>Jadwal</th>
+                            <th>Status</th>
+                            <th class="text-end">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach($bookings as $booking)
                             <tr>
+                                <td>#{{ $booking->id }}</td>
                                 <td>
-                                    <small class="text-muted">
-                                        {{ $booking->scheduled_date->format('d M Y') }}
-                                        <br>
-                                        <strong>{{ $booking->scheduled_date->format('H:i') }}</strong>
-                                    </small>
+                                    <div class="fw-semibold">{{ $booking->service->name ?? 'Layanan' }}</div>
+                                    <small class="text-muted">Rp {{ number_format((float) $booking->total_price, 0, ',', '.') }}</small>
                                 </td>
                                 <td>
-                                    <strong>{{ $booking->customer->name }}</strong>
-                                    <br>
-                                    <small class="text-muted">{{ $booking->customer->phone }}</small>
+                                    <div>{{ $booking->customer->name ?? 'Pelanggan' }}</div>
+                                    <small class="text-muted">{{ $booking->customer->phone ?? '-' }}</small>
                                 </td>
-                                <td>
-                                    <span class="badge bg-light text-dark">{{ $booking->service->name }}</span>
-                                </td>
-                                <td>
-                                    <small>{{ Str::limit($booking->service_location, 25) }}</small>
-                                </td>
-                                <td>
-                                    @if($booking->status === 'pending')
-                                        <span class="badge bg-warning text-dark">Menunggu</span>
-                                    @elseif($booking->status === 'confirmed')
-                                        <span class="badge bg-info text-white">Dikonfirmasi</span>
-                                    @elseif($booking->status === 'completed')
-                                        <span class="badge bg-success text-white">Selesai</span>
-                                    @elseif($booking->status === 'cancelled')
-                                        <span class="badge bg-danger text-white">Dibatalkan</span>
-                                    @else
-                                        <span class="badge bg-secondary">{{ $booking->status }}</span>
-                                    @endif
-                                </td>
-                                <td>
-                                    <div class="btn-group btn-group-sm" role="group">
-                                        <a href="{{ route('technician.bookings.show', $booking) }}" 
-                                           class="btn btn-outline-primary" title="Lihat Detail">
-                                            <i class="bi bi-eye"></i>
-                                        </a>
-                                        @if($booking->status === 'pending')
-                                            <form method="POST" 
-                                                  action="{{ route('technician.bookings.accept', $booking) }}"
-                                                  class="d-inline"
-                                                  style="display: inline;">
-                                                @csrf
-                                                <button type="submit" class="btn btn-outline-success btn-sm"
-                                                        title="Terima Pesanan"
-                                                        onclick="return confirm('Terima pesanan ini?');">
-                                                    <i class="bi bi-check"></i>
-                                                </button>
-                                            </form>
-                                        @endif
-                                    </div>
+                                <td>{{ $booking->scheduled_date?->format('d M Y, H:i') ?? '-' }}</td>
+                                <td><span class="badge {{ $booking->status }}">{{ str_replace('_', ' ', ucfirst($booking->status)) }}</span></td>
+                                <td class="text-end">
+                                    <a href="{{ route('technician.bookings.show', $booking) }}" class="btn btn-sm btn-outline-primary">
+                                        Detail
+                                    </a>
                                 </td>
                             </tr>
                         @endforeach
                     </tbody>
                 </table>
             </div>
-        </div>
-
-        <!-- Pagination -->
-        <div class="mt-3">
-            {{ $bookings->links('pagination::bootstrap-4') }}
-        </div>
-    @else
-        <!-- Empty State -->
-        <div class="card border-0 shadow-sm text-center py-5">
-            <div style="font-size: 3rem; opacity: 0.3; margin-bottom: 1rem;">
-                <i class="bi bi-inbox"></i>
-            </div>
-            <h5 class="text-muted">Tidak Ada Pesanan Masuk</h5>
-            <p class="text-muted">Anda belum memiliki pesanan yang ditugaskan saat ini.</p>
+            <div class="card-body">{{ $bookings->links() }}</div>
         </div>
     @endif
+</div>
 @endsection
-
-@push('styles')
-    <style>
-        .page-title {
-            display: flex;
-            align-items: center;
-            gap: 1rem;
-            margin-bottom: 2rem;
-            padding-bottom: 1rem;
-            border-bottom: 2px solid #e9ecef;
-        }
-
-        .page-title i {
-            font-size: 2rem;
-            color: #0066cc;
-        }
-
-        .page-title h1 {
-            font-size: 1.8rem;
-            margin: 0;
-            color: #333;
-        }
-
-        .btn-group-sm .btn {
-            padding: 0.35rem 0.5rem;
-            font-size: 0.875rem;
-        }
-
-        table tbody tr {
-            border-bottom: 1px solid #e9ecef;
-            transition: background-color 0.2s;
-        }
-
-        table tbody tr:hover {
-            background-color: #f8f9fa;
-        }
-
-        .badge {
-            padding: 0.5rem 0.75rem;
-        }
-    </style>
-@endpush

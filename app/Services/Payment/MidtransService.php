@@ -27,6 +27,7 @@ class MidtransService
     private string $merchantId;
     private bool $isProduction;
     private string $apiUrl;
+    private string $snapUrl;
 
     /**
      * Constructor - Load Midtrans config
@@ -40,6 +41,7 @@ class MidtransService
         $this->merchantId = $config['merchant_id'] ?? '';
         $this->isProduction = $config['is_production'] ?? false;
         $this->apiUrl = $config['api_url'] ?? 'https://app.sandbox.midtrans.com';
+        $this->snapUrl = $config['snap_url'] ?? 'https://app.sandbox.midtrans.com';
     }
 
     /**
@@ -95,7 +97,7 @@ class MidtransService
                 return [
                     'success' => true,
                     'transaction_id' => $responseData['transaction_id'] ?? null,
-                    'payment_url' => 'https://app.sandbox.midtrans.com/snap/v3/redirection/' . $responseData['token'],
+                    'payment_url' => $this->snapUrl . '/snap/v3/redirection/' . $responseData['token'],
                     'snap_token' => $responseData['token'],
                     'response' => $responseData,
                 ];
@@ -120,6 +122,85 @@ class MidtransService
             return [
                 'success' => false,
                 'error' => 'API Error: ' . $e->getMessage(),
+            ];
+        }
+    }
+
+    /**
+     * Create a hosted Snap transaction restricted to QRIS.
+     */
+    public function createQrisSnapTransaction(array $data): array
+    {
+        if (empty($data['order_id']) || empty($data['gross_amount'])) {
+            return [
+                'success' => false,
+                'error' => 'order_id dan gross_amount wajib',
+            ];
+        }
+
+        if (!$this->isConfigured()) {
+            return [
+                'success' => false,
+                'error' => 'Kredensial Midtrans belum dikonfigurasi dengan benar.',
+            ];
+        }
+
+        $transactionData = [
+            'transaction_details' => [
+                'order_id' => $data['order_id'],
+                'gross_amount' => (int) $data['gross_amount'],
+            ],
+            'enabled_payments' => ['qris'],
+            'customer_details' => [
+                'email' => $data['customer_email'] ?? '',
+                'first_name' => $data['customer_name'] ?? '',
+            ],
+            'item_details' => [
+                [
+                    'id' => 'INVOICE-' . $data['invoice_id'],
+                    'price' => (int) $data['gross_amount'],
+                    'quantity' => 1,
+                    'name' => 'Invoice Payment #' . $data['invoice_id'],
+                ],
+            ],
+        ];
+
+        try {
+            $response = Http::withBasicAuth($this->serverKey, '')
+                ->acceptJson()
+                ->post($this->snapUrl . '/snap/v1/transactions', $transactionData);
+
+            $responseData = $response->json() ?? [];
+
+            if ($response->successful() && !empty($responseData['redirect_url'])) {
+                return [
+                    'success' => true,
+                    'transaction_id' => $responseData['transaction_id'] ?? null,
+                    'payment_url' => $responseData['redirect_url'],
+                    'response' => $responseData,
+                ];
+            }
+
+            Log::error('Midtrans QRIS Snap transaction creation failed', [
+                'order_id' => $data['order_id'],
+                'response' => $responseData,
+            ]);
+
+            return [
+                'success' => false,
+                'error' => $responseData['status_message']
+                    ?? $responseData['error_messages'][0]
+                    ?? 'Gagal membuat pembayaran QRIS di Midtrans.',
+            ];
+        } catch (\Exception $e) {
+            Log::error('Midtrans QRIS Snap API error', [
+                'order_id' => $data['order_id'],
+                'message' => $e->getMessage(),
+            ]);
+
+            return [
+                'success' => false,
+                'error' => 'Tidak dapat terhubung ke Midtrans. Silakan coba lagi.',
             ];
         }
     }
@@ -307,8 +388,13 @@ class MidtransService
      */
     public function isConfigured(): bool
     {
-        return !empty($this->serverKey) 
-            && !empty($this->clientKey) 
-            && !empty($this->merchantId);
+        foreach ([$this->serverKey, $this->clientKey, $this->merchantId] as $credential) {
+            $credential = strtoupper(trim($credential));
+            if ($credential === '' || str_contains($credential, 'YOUR_') || str_contains($credential, 'PLACEHOLDER')) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

@@ -44,17 +44,18 @@ class Booking extends Model
      * @var array<int, string>
      */
     protected $fillable = [
-    'customer_id',          // ID pelanggan yang booking
-    'service_id',           // ID layanan yang dipesan
-    'technician_id',        // ID teknisi yang ditugaskan (nullable)
-    'scheduled_date',       // Tanggal & waktu jadwal servis
-    'service_location',     // Alamat lokasi servis
-    'notes',                // Catatan/keterangan dari customer
-    'status',               // Status booking
-    'total_price',          // Harga total
-    'completion_notes',     // Catatan hasil servis dari teknisi
-    'cancellation_reason',  // Alasan pembatalan/penolakan
-];
+        'customer_id',          // ID pelanggan yang booking
+        'service_id',           // ID layanan yang dipesan
+        'technician_id',        // ID teknisi yang ditugaskan (nullable)
+        'scheduled_date',       // Tanggal & waktu jadwal servis
+        'service_location',     // Alamat lokasi servis
+        'notes',                // Catatan/keterangan dari customer
+        'status',               // Status booking
+        'total_price',          // Harga total
+        'completion_notes',     // Catatan hasil servis dari teknisi
+        'cancellation_reason',  // Alasan pembatalan/penolakan
+    ];
+
     /**
      * Type casting untuk kolom tertentu
      * 
@@ -161,5 +162,33 @@ class Booking extends Model
     public function isCancelled()
     {
         return $this->status === 'cancelled';
+    }
+
+    /**
+     * Ensure an issued invoice exists for this booking (idempotent).
+     */
+    public function ensureInvoice(): Invoice
+    {
+        $existing = $this->invoice()->first();
+        if ($existing) {
+            return $existing;
+        }
+
+        $subtotal = (float) ($this->total_price ?? $this->service?->price ?? 0);
+        $tax = round($subtotal * 0.1, 2);
+        $total = $subtotal + $tax;
+
+        $invoice = $this->invoice()->create([
+            'invoice_number' => 'INV-' . date('YmdHis') . '-' . $this->id,
+            'subtotal' => $subtotal,
+            'tax' => $tax,
+            'total' => $total,
+            'status' => 'issued',
+            'due_date' => now()->addDays(7),
+        ]);
+
+        $this->setRelation('invoice', $invoice);
+
+        return $invoice;
     }
 }

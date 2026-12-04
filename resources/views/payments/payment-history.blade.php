@@ -61,21 +61,22 @@
     }
 
     .payment-list {
-        background: white;
+        background: var(--bg-card, white);
+        border: 1px solid var(--border, transparent);
         border-radius: 8px;
         overflow: hidden;
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
     }
 
     .payment-item {
-        border-bottom: 1px solid #f5f5f5;
+        border-bottom: 1px solid var(--border, #f5f5f5);
         padding: 20px;
         transition: all 0.3s ease;
         cursor: pointer;
     }
 
     .payment-item:hover {
-        background: #f9f9f9;
+        background: var(--bg-elevated, #f9f9f9);
     }
 
     .payment-item:last-child {
@@ -214,21 +215,21 @@
 
     .action-btn {
         padding: 8px 16px;
-        border: 1px solid #e0e0e0;
-        background: white;
+        border: 1px solid var(--border, #e0e0e0);
+        background: var(--bg-card, white);
         border-radius: 4px;
         font-size: 12px;
         font-weight: 500;
         cursor: pointer;
         transition: all 0.3s ease;
         text-decoration: none;
-        color: #222;
+        color: var(--text-primary, #222);
     }
 
     .action-btn:hover {
-        border-color: #ee4d2d;
-        color: #ee4d2d;
-        background: #fff9f7;
+        border-color: var(--blue-500, #ee4d2d);
+        color: var(--blue-400, #ee4d2d);
+        background: var(--bg-elevated, #fff9f7);
     }
 
     .action-btn.danger {
@@ -254,8 +255,10 @@
     .empty-state {
         text-align: center;
         padding: 60px 20px;
-        background: white;
+        background: var(--bg-card, white);
+        border: 1px solid var(--border, transparent);
         border-radius: 8px;
+        color: var(--text-primary, inherit);
     }
 
     .empty-state-icon {

@@ -115,14 +115,14 @@
 
             <!-- Pagination -->
             @if($bookings->hasPages())
-                <div class="card-footer" style="background: white;">
+                <div class="card-footer">
                     {{ $bookings->links() }}
                 </div>
             @endif
         @else
             <div style="padding: 60px 20px; text-align: center;">
-                <i class="bi bi-inbox" style="font-size: 4rem; color: #ccc; margin-bottom: 20px;"></i>
-                <p style="font-size: 1.2rem; color: #666; margin-top: 20px;">
+                <i class="bi bi-inbox" style="font-size: 4rem; color: var(--text-muted); margin-bottom: 20px; display: inline-block;"></i>
+                <p style="font-size: 1.2rem; color: var(--text-primary); margin-top: 20px;">
                     <strong>Anda belum membuat pemesanan.</strong>
                 </p>
                 <p class="text-muted mb-3">Buat pemesanan baru untuk mulai menggunakan layanan kami</p>

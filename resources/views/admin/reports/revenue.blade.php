@@ -11,6 +11,17 @@
         </h1>
     </div>
 
+    @include('partials.period-summary', [
+        'summary' => $revenuePeriods,
+        'title' => 'Ringkasan Pendapatan (Mingguan, Bulanan, Tahunan)',
+        'icon' => 'bi-graph-up-arrow',
+        'showTax' => true,
+        'countSuffix' => 'invoice lunas',
+        'accent' => 'success',
+    ])
+
+    @include('admin.partials.admin-pocket-card', ['adminPocket' => $adminPocket])
+
     <!-- Summary Cards -->
     <div class="row mb-4">
         <div class="col-md-4 mb-3">

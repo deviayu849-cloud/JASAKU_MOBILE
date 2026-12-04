@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="400" viewBox="0 0 320 400" role="img" aria-label="QRIS Statis JASAKU">
+  <defs>
+    <linearGradient id="qrisHeader" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#dc2626"/>
+      <stop offset="100%" stop-color="#991b1b"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Outer Card -->
+  <rect x="4" y="4" width="312" height="392" rx="16" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
+
+  <!-- Top Red Header -->
+  <path d="M 4 20 Q 4 4 20 4 L 300 4 Q 316 4 316 20 L 316 68 L 4 68 Z" fill="url(#qrisHeader)"/>
+  <text x="24" y="34" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="22" font-weight="800" letter-spacing="1.5">QRIS</text>
+  <text x="24" y="53" fill="#fecaca" font-family="Arial, Helvetica, sans-serif" font-size="9.5" font-weight="600">QR Code Standar Pembayaran Nasional</text>
+  <rect x="234" y="20" width="62" height="28" rx="6" fill="#ffffff" fill-opacity="0.18"/>
+  <text x="265" y="39" text-anchor="middle" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="12" font-weight="800" letter-spacing="1">GPN</text>
+
+  <!-- Merchant Name -->
+  <text x="160" y="96" text-anchor="middle" fill="#0f172a" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="800" letter-spacing="0.5">JASAKU OFFICIAL</text>
+  <text x="160" y="114" text-anchor="middle" fill="#64748b" font-family="Arial, Helvetica, sans-serif" font-size="10.5">NMID: ID1026000012345 • A01</text>
+
+  <!-- QR Frame -->
+  <rect x="52" y="128" width="216" height="216" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+
+  <!-- QR Matrix (21x21 modules, module=8px, origin=(76,152)) -->
+  <g transform="translate(76, 152)" fill="#0f172a">
+    <!-- Top-left finder pattern -->
+    <rect x="0" y="0" width="56" height="56" rx="4"/>
+    <rect x="8" y="8" width="40" height="40" rx="2" fill="#ffffff"/>
+    <rect x="16" y="16" width="24" height="24" rx="2"/>
+
+    <!-- Top-right finder pattern -->
+    <rect x="112" y="0" width="56" height="56" rx="4"/>
+    <rect x="120" y="8" width="40" height="40" rx="2" fill="#ffffff"/>
+    <rect x="128" y="16" width="24" height="24" rx="2"/>
+
+    <!-- Bottom-left finder pattern -->
+    <rect x="0" y="112" width="56" height="56" rx="4"/>
+    <rect x="8" y="120" width="40" height="40" rx="2" fill="#ffffff"/>
+    <rect x="16" y="128" width="24" height="24" rx="2"/>
+
+    <!-- Timing & data modules -->
+    <rect x="64" y="0" width="8" height="8"/>
+    <rect x="80" y="0" width="16" height="8"/>
+    <rect x="72" y="8" width="8" height="16"/>
+    <rect x="96" y="8" width="8" height="8"/>
+    <rect x="64" y="24" width="16" height="8"/>
+    <rect x="88" y="24" width="16" height="8"/>
+    <rect x="72" y="40" width="8" height="8"/>
+    <rect x="88" y="40" width="8" height="16"/>
+    <rect x="64" y="48" width="8" height="8"/>
+    <rect x="104" y="48" width="8" height="8"/>
+
+    <!-- Middle band -->
+    <rect x="0" y="64" width="16" height="8"/>
+    <rect x="24" y="64" width="16" height="8"/>
+    <rect x="48" y="64" width="8" height="16"/>
+    <rect x="64" y="64" width="8" height="8"/>
+    <rect x="112" y="64" width="16" height="8"/>
+    <rect x="136" y="64" width="8" height="16"/>
+    <rect x="152" y="64" width="16" height="8"/>
+
+    <rect x="8" y="72" width="8" height="16"/>
+    <rect x="32" y="72" width="8" height="8"/>
+    <rect x="120" y="72" width="8" height="16"/>
+    <rect x="144" y="80" width="16" height="8"/>
+
+    <rect x="0" y="88" width="8" height="16"/>
+    <rect x="16" y="88" width="16" height="8"/>
+    <rect x="40" y="88" width="16" height="8"/>
+    <rect x="112" y="88" width="8" height="16"/>
+    <rect x="128" y="88" width="16" height="8"/>
+    <rect x="160" y="88" width="8" height="16"/>
+
+    <rect x="24" y="96" width="8" height="8"/>
+    <rect x="48" y="96" width="8" height="8"/>
+    <rect x="136" y="96" width="16" height="8"/>
+
+    <!-- Center JASAKU badge -->
+    <rect x="64" y="64" width="40" height="40" rx="8" fill="#ffffff"/>
+    <rect x="67" y="67" width="34" height="34" rx="6" fill="#2563eb"/>
+    <text x="84" y="89" text-anchor="middle" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="800">JK</text>
+
+    <!-- Bottom-right area -->
+    <rect x="64" y="112" width="16" height="8"/>
+    <rect x="88" y="112" width="8" height="16"/>
+    <rect x="104" y="112" width="16" height="8"/>
+    <rect x="128" y="112" width="24" height="8"/>
+    <rect x="160" y="112" width="8" height="16"/>
+
+    <rect x="72" y="120" width="8" height="16"/>
+    <rect x="112" y="120" width="8" height="8"/>
+    <rect x="128" y="120" width="8" height="24"/>
+    <rect x="144" y="128" width="8" height="8"/>
+
+    <rect x="64" y="136" width="8" height="16"/>
+    <rect x="80" y="136" width="16" height="8"/>
+    <rect x="104" y="136" width="16" height="8"/>
+    <rect x="144" y="136" width="24" height="8"/>
+
+    <rect x="88" y="144" width="8" height="24"/>
+    <rect x="112" y="144" width="8" height="16"/>
+    <rect x="136" y="144" width="8" height="8"/>
+    <rect x="160" y="144" width="8" height="24"/>
+
+    <rect x="64" y="160" width="16" height="8"/>
+    <rect x="104" y="160" width="16" height="8"/>
+    <rect x="128" y="160" width="24" height="8"/>
+  </g>
+
+  <!-- Footer -->
+  <text x="160" y="366" text-anchor="middle" fill="#334155" font-family="Arial, Helvetica, sans-serif" font-size="10.5" font-weight="700">Menerima Pembayaran Semua E-Wallet &amp; M-Banking</text>
+  <text x="160" y="382" text-anchor="middle" fill="#94a3b8" font-family="Arial, Helvetica, sans-serif" font-size="9.5">GoPay • OVO • DANA • ShopeePay • LinkAja • BCA • Mandiri • BRI • BNI</text>
+</svg>

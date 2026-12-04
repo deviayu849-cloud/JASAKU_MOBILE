@@ -33,10 +33,28 @@ class _OrderPageState extends State<OrderPage> {
   bool _isSubmitting = false;
   List<ServiceItem> _services = [];
   List<Technician> _technicians = [];
+  String _selectedCategory = 'AC';
   ServiceItem? _selectedService;
   Technician? _selectedTechnician;
   DateTime? _selectedDate;
   TimeOfDay? _selectedTime;
+
+  List<ServiceItem> get _filteredServices {
+    if (_selectedCategory == 'Semua') return _services;
+    return _services.where((s) {
+      final cat = s.category.trim().isEmpty ? 'AC' : s.category.trim();
+      return cat.toLowerCase() == _selectedCategory.toLowerCase();
+    }).toList();
+  }
+
+  List<Technician> get _filteredTechnicians {
+    final serviceCat = _selectedService?.category.trim() ?? '';
+    if (serviceCat.isEmpty) return _technicians;
+    final matched = _technicians.where((t) {
+      return t.specialization.toLowerCase().contains(serviceCat.toLowerCase());
+    }).toList();
+    return matched.isNotEmpty ? matched : _technicians;
+  }
 
   @override
   void initState() {
@@ -72,11 +90,14 @@ class _OrderPageState extends State<OrderPage> {
       setState(() {
         _services = results[0] as List<ServiceItem>;
         _technicians = results[1] as List<Technician>;
-        if (_services.isNotEmpty && _selectedService == null) {
-          _selectedService = _services.firstWhere(
+        if (widget.initialServiceId != null && _services.isNotEmpty) {
+          final found = _services.firstWhere(
             (s) => s.id == widget.initialServiceId,
             orElse: () => _services.first,
           );
+          _selectedService = found;
+          _selectedCategory =
+              found.category.trim().toLowerCase() == 'gadget' ? 'Gadget' : 'AC';
         }
         _isLoading = false;
       });
@@ -152,7 +173,7 @@ class _OrderPageState extends State<OrderPage> {
 
   Future<void> _submit() async {
     if (_selectedService == null) {
-      _showError('Silakan pilih jenis layanan servis AC.');
+      _showError('Silakan pilih jenis layanan servis.');
       return;
     }
 
@@ -241,334 +262,463 @@ class _OrderPageState extends State<OrderPage> {
       );
     }
 
-    return Column(
-      children: [
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: _loadData,
-            color: AppColors.primary,
-            child: ListView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-              children: [
-                // Visual Step Progress Bar
-                _bookingProgress(),
-
-                // Step 1: Services
-                const AppSectionHeader(title: '1. Pilih Layanan AC'),
-                if (_services.isEmpty)
-                  AppEmptyState(
-                    icon: Icons.ac_unit_outlined,
-                    title: 'Layanan Belum Tersedia',
-                    description:
-                        'Daftar layanan servis AC sedang diperbarui atau koneksi terganggu.',
-                    actionLabel: 'Muat Ulang',
-                    onAction: _loadData,
-                  )
-                else
-                  ..._services.map(_renderServiceCard),
-
-                const SizedBox(height: 20),
-
-                // Step 2: Technician
-                const AppSectionHeader(title: '2. Pilih Teknisi (Opsional)'),
-                DropdownButtonFormField<Technician?>(
-                  isExpanded: true,
-                  initialValue: _selectedTechnician,
-                  decoration: const InputDecoration(
-                    labelText: 'Teknisi Servis',
-                    prefixIcon: Icon(Icons.person_outline, size: 20),
-                  ),
-                  items: [
-                    const DropdownMenuItem<Technician?>(
-                      value: null,
-                      child: Text(
-                        'Pilih otomatis teknisi terbaik yang tersedia',
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    ..._technicians.map(
-                      (technician) => DropdownMenuItem<Technician?>(
-                        value: technician,
-                        child: Text(
-                          '${technician.name} (${technician.specialization.isEmpty ? 'Umum' : technician.specialization})',
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                  ],
-                  onChanged: (value) =>
-                      setState(() => _selectedTechnician = value),
-                ),
-                const SizedBox(height: 20),
-
-                // Step 3: Schedule
-                const AppSectionHeader(title: '3. Jadwal Kunjungan'),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  margin: const EdgeInsets.only(bottom: 12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEFF6FF),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFBFDBFE)),
-                  ),
-                  child: const Row(
-                    children: [
-                      Icon(Icons.info_outline, size: 16, color: AppColors.primary),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Pilih jadwal servis minimal 30 menit dari sekarang untuk hari ini.',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF1E40AF),
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ],
+    return RefreshIndicator(
+      onRefresh: _loadData,
+      color: AppColors.primary,
+      child: ListView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+        children: [
+          // 1. HEADER BUAT PEMESANAN BARU (persis Web)
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: AppColors.primary.withValues(alpha: 0.25),
                   ),
                 ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: InkWell(
-                        onTap: _selectDate,
-                        borderRadius: BorderRadius.circular(14),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                          decoration: BoxDecoration(
-                            color: _selectedDate != null ? const Color(0xFFEFF6FF) : AppColors.surface,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: _selectedDate != null ? AppColors.primary : AppColors.border,
-                              width: _selectedDate != null ? 1.5 : 1,
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 34,
-                                height: 34,
-                                decoration: BoxDecoration(
-                                  color: _selectedDate != null ? AppColors.primary : AppColors.surfaceElevated,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Icon(
-                                  Icons.calendar_today_rounded,
-                                  size: 18,
-                                  color: _selectedDate != null ? Colors.white : AppColors.textSecondary,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Text(
-                                      'Tanggal',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: AppColors.textMuted,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      _selectedDate == null
-                                          ? 'Pilih Hari'
-                                          : '${_selectedDate!.day}/${_selectedDate!.month}/${_selectedDate!.year}',
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.bold,
-                                        color: _selectedDate != null ? AppColors.primaryDark : AppColors.textPrimary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: InkWell(
-                        onTap: _selectTime,
-                        borderRadius: BorderRadius.circular(14),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                          decoration: BoxDecoration(
-                            color: _selectedTime != null ? const Color(0xFFEFF6FF) : AppColors.surface,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: _selectedTime != null ? AppColors.primary : AppColors.border,
-                              width: _selectedTime != null ? 1.5 : 1,
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 34,
-                                height: 34,
-                                decoration: BoxDecoration(
-                                  color: _selectedTime != null ? AppColors.primary : AppColors.surfaceElevated,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Icon(
-                                  Icons.access_time_rounded,
-                                  size: 18,
-                                  color: _selectedTime != null ? Colors.white : AppColors.textSecondary,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Text(
-                                      'Jam Servis',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: AppColors.textMuted,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      _selectedTime == null
-                                          ? 'Pilih Waktu'
-                                          : _selectedTime!.format(context),
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.bold,
-                                        color: _selectedTime != null ? AppColors.primaryDark : AppColors.textPrimary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                child: const Icon(
+                  Icons.add_circle_outline_rounded,
+                  color: AppColors.blue400,
+                  size: 20,
                 ),
-                const SizedBox(height: 20),
-
-                // Step 4: Location & Notes
-                const AppSectionHeader(title: '4. Alamat & Catatan'),
-                TextField(
-                  controller: _locationController,
-                  maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'Lokasi / Alamat Lengkap Servis',
-                    hintText:
-                        'Contoh: Jl. Mawar No. 12, RT 02/05, Rumah pagar hitam',
-                    prefixIcon: Icon(Icons.location_on_outlined, size: 20),
-                  ),
+              ),
+              const SizedBox(width: 12),
+              Text(
+                'Buat Pemesanan Baru',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimaryOf(context),
+                  letterSpacing: -0.4,
                 ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: _notesController,
-                  maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'Catatan Tambahan (Opsional)',
-                    hintText:
-                        'Contoh: AC Daikin 1 PK di lantai 2, tidak dingin',
-                    prefixIcon: Icon(Icons.note_alt_outlined, size: 20),
-                  ),
-                ),
-                const SizedBox(height: 16),
-              ],
-            ),
-          ),
-        ),
-
-        // Pinned Bottom Bar
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            border: const Border(
-              top: BorderSide(color: AppColors.border, width: 1),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.05),
-                blurRadius: 10,
-                offset: const Offset(0, -4),
               ),
             ],
           ),
-          child: SafeArea(
-            top: false,
-            child: Row(
+          const SizedBox(height: 18),
+
+          // 2. KARTU FORM PEMESANAN LAYANAN (persis Web)
+          Container(
+            decoration: BoxDecoration(
+              color: AppColors.cardOf(context),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.borderOf(context)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text(
-                        'Perkiraan Biaya',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        _selectedService != null
-                            ? formatRupiah(_selectedService!.price)
-                            : 'Rp 0',
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.primary,
-                          letterSpacing: -0.3,
-                        ),
-                      ),
-                    ],
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  child: Text(
+                    'Form Pemesanan Layanan',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimaryOf(context),
+                    ),
                   ),
                 ),
-                SizedBox(
-                  height: 46,
-                  child: FilledButton.icon(
-                    onPressed: _isSubmitting ? null : _submit,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 46),
-                      padding: const EdgeInsets.symmetric(horizontal: 22),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                Divider(height: 1, color: AppColors.borderOf(context)),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // PILIH KATEGORI JASA *
+                      _webFieldLabel('PILIH KATEGORI JASA', required: true),
+                      const SizedBox(height: 8),
+                      DropdownButtonFormField<String>(
+                        initialValue:
+                            _selectedCategory == 'Gadget' ? 'Gadget' : 'AC',
+                        isExpanded: true,
+                        items: const [
+                          DropdownMenuItem(value: 'AC', child: Text('Jasa AC')),
+                          DropdownMenuItem(
+                              value: 'Gadget', child: Text('Jasa Gadget')),
+                        ],
+                        onChanged: (val) {
+                          if (val == null) return;
+                          setState(() {
+                            _selectedCategory = val;
+                            _selectedService = null;
+                            _selectedTechnician = null;
+                          });
+                        },
                       ),
-                    ),
-                    icon: _isSubmitting
-                        ? const SizedBox.shrink()
-                        : const Icon(Icons.check_circle_outline_rounded, size: 18),
-                    label: _isSubmitting
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation(Colors.white),
-                            ),
-                          )
-                        : const Text(
-                            'Pesan Sekarang',
-                            style: TextStyle(fontWeight: FontWeight.bold),
+                      const SizedBox(height: 18),
+
+                      // PILIH LAYANAN *
+                      _webFieldLabel('PILIH LAYANAN', required: true),
+                      const SizedBox(height: 8),
+                      DropdownButtonFormField<ServiceItem?>(
+                        initialValue: _filteredServices
+                                .any((s) => s.id == _selectedService?.id)
+                            ? _selectedService
+                            : null,
+                        isExpanded: true,
+                        items: [
+                          const DropdownMenuItem<ServiceItem?>(
+                            value: null,
+                            child: Text('-- Pilih Layanan --'),
                           ),
+                          ..._filteredServices.map(
+                            (s) => DropdownMenuItem<ServiceItem?>(
+                              value: s,
+                              child: Text(
+                                '${s.name} (${formatRupiah(s.price)})',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        ],
+                        onChanged: (val) =>
+                            setState(() => _selectedService = val),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Daftar layanan menyesuaikan kategori jasa yang dipilih.',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.textMutedOf(context),
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+
+                      // PILIH TEKNISI (OPSIONAL)
+                      _webFieldLabel('PILIH TEKNISI (OPSIONAL)'),
+                      const SizedBox(height: 8),
+                      DropdownButtonFormField<Technician?>(
+                        initialValue: _filteredTechnicians
+                                .any((t) => t.id == _selectedTechnician?.id)
+                            ? _selectedTechnician
+                            : null,
+                        isExpanded: true,
+                        items: [
+                          const DropdownMenuItem<Technician?>(
+                            value: null,
+                            child: Text('-- Biarkan Admin Menugaskan --'),
+                          ),
+                          ..._filteredTechnicians.map(
+                            (t) => DropdownMenuItem<Technician?>(
+                              value: t,
+                              child: Text(
+                                '${t.name} (${t.specialization.isEmpty ? 'Umum' : t.specialization})',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        ],
+                        onChanged: (val) =>
+                            setState(() => _selectedTechnician = val),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Jika tidak memilih, admin akan menugaskan teknisi yang tersedia',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.textMutedOf(context),
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+
+                      // TANGGAL & WAKTU JADWAL *
+                      _webFieldLabel('TANGGAL & WAKTU JADWAL', required: true),
+                      const SizedBox(height: 8),
+                      InkWell(
+                        onTap: () async {
+                          await _selectDate();
+                          if (mounted && _selectedDate != null) {
+                            await _selectTime();
+                          }
+                        },
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 14),
+                          decoration: BoxDecoration(
+                            color: AppColors.cardOf(context),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.borderOf(context)),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  (_selectedDate != null && _selectedTime != null)
+                                      ? '${_selectedDate!.day.toString().padLeft(2, '0')}/${_selectedDate!.month.toString().padLeft(2, '0')}/${_selectedDate!.year} ${_selectedTime!.hour.toString().padLeft(2, '0')}:${_selectedTime!.minute.toString().padLeft(2, '0')}'
+                                      : 'dd/mm/yyyy --:--',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: (_selectedDate != null &&
+                                            _selectedTime != null)
+                                        ? AppColors.textPrimaryOf(context)
+                                        : AppColors.textMutedOf(context),
+                                  ),
+                                ),
+                              ),
+                              Icon(
+                                Icons.calendar_today_outlined,
+                                size: 18,
+                                color: AppColors.textSecondaryOf(context),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Pilih tanggal dan waktu kapan Anda ingin layanan dilakukan (min. 30 menit dari sekarang)',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.textMutedOf(context),
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+
+                      // LOKASI SERVIS *
+                      _webFieldLabel('LOKASI SERVIS', required: true),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _locationController,
+                        maxLines: 2,
+                        decoration: const InputDecoration(
+                          hintText:
+                              'Contoh: Jl. Mawar No. 12, Rumah pagar hitam...',
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+
+                      // CATATAN ATAU PERMINTAAN KHUSUS (OPSIONAL)
+                      _webFieldLabel('CATATAN ATAU PERMINTAAN KHUSUS (OPSIONAL)'),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _notesController,
+                        maxLines: 3,
+                        decoration: const InputDecoration(
+                          hintText:
+                              'Contoh: AC bocor, layar smartphone pecah, atau baterai cepat habis...',
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Berikan informasi tambahan untuk membantu teknisi mempersiapkan perlengkapan',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.textMutedOf(context),
+                        ),
+                      ),
+                      const SizedBox(height: 22),
+
+                      // TOMBOL KEMBALI & BUAT PEMESANAN (persis Web)
+                      Row(
+                        children: [
+                          Expanded(
+                            flex: 2,
+                            child: OutlinedButton.icon(
+                              onPressed: _isSubmitting
+                                  ? null
+                                  : () => Navigator.of(context).maybePop(),
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(0, 42),
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 10),
+                              ),
+                              icon: const Icon(Icons.arrow_back_rounded,
+                                  size: 16),
+                              label: const Text(
+                                'Kembali',
+                                style: TextStyle(fontSize: 13),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            flex: 3,
+                            child: FilledButton.icon(
+                              onPressed: _isSubmitting ? null : _submit,
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(0, 42),
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 10),
+                              ),
+                              icon: _isSubmitting
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        valueColor: AlwaysStoppedAnimation(
+                                            Colors.white),
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.check_circle_outline_rounded,
+                                      size: 16),
+                              label: Text(
+                                _isSubmitting
+                                    ? 'Mengirim...'
+                                    : 'Buat Pemesanan',
+                                style: const TextStyle(fontSize: 13),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
           ),
+          const SizedBox(height: 18),
+
+          // 3. KARTU INFORMASI PENTING (persis Web)
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.cardOf(context),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.borderOf(context)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.info_outline_rounded,
+                        size: 18, color: AppColors.blue400),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Informasi Penting',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimaryOf(context),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text('Jadwal Layanan:',
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimaryOf(context))),
+                const SizedBox(height: 4),
+                Text(
+                  'Pastikan memilih tanggal dan waktu sesuai ketersediaan Anda. Teknisi kami akan datang tepat waktu.',
+                  style: TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.textSecondaryOf(context),
+                      height: 1.4),
+                ),
+                Divider(height: 22, color: AppColors.borderOf(context)),
+                Text('Catatan Penting:',
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimaryOf(context))),
+                const SizedBox(height: 4),
+                Text(
+                  'Semakin detail catatan Anda, semakin baik teknisi kami dapat mempersiapkan diri.',
+                  style: TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.textSecondaryOf(context),
+                      height: 1.4),
+                ),
+                Divider(height: 22, color: AppColors.borderOf(context)),
+                Text('Proses Pemesanan:',
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimaryOf(context))),
+                const SizedBox(height: 6),
+                Text(
+                  '1. Buat pemesanan (status: Pending)\n'
+                  '2. Admin konfirmasi (status: Confirmed)\n'
+                  '3. Invoice dikirim untuk pembayaran\n'
+                  '4. Teknisi datang sesuai jadwal\n'
+                  '5. Pembayaran diselesaikan',
+                  style: TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.textSecondaryOf(context),
+                      height: 1.5),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // 4. KARTU PERTANYAAN? (persis Web)
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.cardOf(context),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.borderOf(context)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.help_outline_rounded,
+                        size: 18, color: AppColors.blue400),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Pertanyaan?',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimaryOf(context),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'Jika ada pertanyaan, hubungi admin melalui dashboard atau whatsapp kami.',
+                  style: TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.textSecondaryOf(context),
+                      height: 1.4),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+        ],
+      ),
+    );
+  }
+
+  Widget _webFieldLabel(String text, {bool required = false}) {
+    return Builder(
+      builder: (context) => RichText(
+        text: TextSpan(
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.7,
+            color: AppColors.textSecondaryOf(context),
+          ),
+          children: [
+            TextSpan(text: text),
+            if (required)
+              const TextSpan(
+                text: ' *',
+                style: TextStyle(color: AppColors.danger),
+              ),
+          ],
         ),
-      ],
+      ),
     );
   }
 

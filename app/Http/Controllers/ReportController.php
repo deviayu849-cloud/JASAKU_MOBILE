@@ -9,6 +9,7 @@ use App\Models\Payment;
 use App\Models\Rating;
 use App\Models\Service;
 use App\Models\Technician;
+use App\Services\FinancialSummaryService;
 use Illuminate\Support\Carbon;
 use Illuminate\Http\Request;
 
@@ -100,6 +101,10 @@ class ReportController extends Controller
             ->groupBy('status')
             ->get();
 
+        $financialSummary = new FinancialSummaryService();
+        $revenuePeriods = $financialSummary->adminRevenue();
+        $adminPocket = $financialSummary->adminPocket();
+
         return view('admin.reports.revenue', [
             'period' => [
                 'start_date' => $startDate->format('Y-m-d'),
@@ -110,6 +115,8 @@ class ReportController extends Controller
                 'paid_revenue' => round($paidRevenue, 2),
                 'pending_revenue' => round($pendingRevenue, 2),
             ],
+            'revenuePeriods' => $revenuePeriods,
+            'adminPocket' => $adminPocket,
             'invoices' => $invoices,
             'revenue_by_service' => $revenueByService,
             'payment_status' => $paymentStatus,
@@ -191,7 +198,10 @@ class ReportController extends Controller
                 $join->on('technicians.id', '=', 'bookings.technician_id')
                      ->whereBetween('bookings.created_at', [$startDate, $endDate]);
             })
-            ->leftJoin('ratings', 'technicians.id', '=', 'ratings.technician_id')
+            ->leftJoin('ratings', function ($join) {
+                $join->on('technicians.id', '=', 'ratings.technician_id')
+                    ->whereNull('ratings.deleted_at');
+            })
             ->groupBy('technicians.id', 'technicians.name')
             ->orderByDesc('completed_jobs')
             ->get();

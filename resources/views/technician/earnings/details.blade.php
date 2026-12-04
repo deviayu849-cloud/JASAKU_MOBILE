@@ -1,137 +1,129 @@
 @extends('layouts.app')
 
-@section('title', 'Detail Penghasilan - Technician')
+@section('title', 'Detail Penghasilan')
+@section('page-title', 'Detail Penghasilan')
 
 @section('content')
+<div class="container-fluid">
     <div class="page-title">
-        <i class="bi bi-wallet2"></i>
-        <h1>Detail Penghasilan Lengkap</h1>
-    </div>
-
-    <!-- Summary -->
-    <div class="row g-3 mb-4">
-        <div class="col-md-3">
-            <div class="card border-0 shadow-sm" style="border-top: 4px solid #28a745;">
-                <div class="card-body">
-                    <div class="d-flex align-items-center justify-content-between">
-                        <div>
-                            <h6 class="text-muted mb-1">Total Selesai</h6>
-                            <h3 class="mb-0">{{ $stats['total_completed'] ?? 0 }}</h3>
-                        </div>
-                        <div style="font-size: 2.5rem; color: #28a745; opacity: 0.2;">
-                            <i class="bi bi-check-circle"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-md-3">
-            <div class="card border-0 shadow-sm" style="border-top: 4px solid #0066cc;">
-                <div class="card-body">
-                    <div class="d-flex align-items-center justify-content-between">
-                        <div>
-                            <h6 class="text-muted mb-1">Total Penghasilan</h6>
-                            <h3 class="mb-0">Rp {{ number_format($stats['total_earnings'] ?? 0, 0, ',', '.') }}</h3>
-                        </div>
-                        <div style="font-size: 2.5rem; color: #0066cc; opacity: 0.2;">
-                            <i class="bi bi-cash-coin"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="col-md-6">
-            <div class="card border-0 shadow-sm">
-                <div class="card-body">
-                    <h6 class="text-muted mb-3">Penghasilan Berdasarkan Layanan</h6>
-                    <div class="row">
-                        @forelse($stats['by_service'] ?? [] as $service => $data)
-                            <div class="col-6 mb-2">
-                                <small class="text-muted">{{ $service }}</small>
-                                <p class="mb-0">{{ $data['count'] }} job - Rp {{ number_format($data['total'] ?? 0, 0, ',', '.') }}</p>
-                            </div>
-                        @empty
-                            <div class="col-12">
-                                <p class="text-muted small">Belum ada data</p>
-                            </div>
-                        @endforelse
-                    </div>
-                </div>
-            </div>
+        <div class="page-title-icon"><i class="bi bi-clipboard-data"></i></div>
+        <div>
+            <h1 class="h3 mb-1">Detail Penghasilan</h1>
+            <div class="text-muted">Rincian pembayaran dari pekerjaan yang telah selesai.</div>
         </div>
     </div>
 
-    <!-- Actions -->
-    <div class="mb-3">
-        <a href="{{ route('technician.earnings.index') }}" class="btn btn-outline-secondary">
-            <i class="bi bi-arrow-left"></i> Kembali
-        </a>
-        <a href="{{ route('technician.earnings.export') }}" class="btn btn-outline-primary">
-            <i class="bi bi-download"></i> Export CSV
-        </a>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div class="text-muted">
+            {{ $stats['total_completed'] }} pekerjaan selesai
+            <span class="mx-1">·</span>
+            Total Rp {{ number_format((float) $stats['total_earnings'], 0, ',', '.') }}
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{{ route('technician.earnings.index') }}" class="btn btn-outline-secondary">Kembali</a>
+            <a href="{{ route('technician.earnings.export') }}" class="btn btn-outline-primary">
+                <i class="bi bi-download me-1"></i> Ekspor CSV
+            </a>
+        </div>
     </div>
 
-    <!-- Detailed Bookings -->
-    <div class="card">
-        <div class="card-header">
-            <h5 class="mb-0"><i class="bi bi-table"></i> Rincian Pekerjaan</h5>
+    <div class="row g-4 mb-4">
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-transparent">
+                    <h2 class="h5 mb-0">Penghasilan berdasarkan layanan</h2>
+                </div>
+                @if($stats['by_service']->isEmpty())
+                    <div class="card-body text-muted">Belum ada data penghasilan.</div>
+                @else
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0">
+                            <thead><tr><th>Layanan</th><th>Pekerjaan</th><th class="text-end">Total</th></tr></thead>
+                            <tbody>
+                                @foreach($stats['by_service'] as $service => $summary)
+                                    <tr>
+                                        <td>{{ $service ?: 'Layanan' }}</td>
+                                        <td>{{ $summary['count'] }}</td>
+                                        <td class="text-end">Rp {{ number_format((float) $summary['total'], 0, ',', '.') }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
+            </div>
         </div>
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-transparent">
+                    <h2 class="h5 mb-0">Penghasilan berdasarkan bulan</h2>
+                </div>
+                @if($stats['by_month']->isEmpty())
+                    <div class="card-body text-muted">Belum ada data penghasilan.</div>
+                @else
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-0">
+                            <thead><tr><th>Bulan</th><th class="text-end">Total</th></tr></thead>
+                            <tbody>
+                                @foreach($stats['by_month'] as $month => $total)
+                                    <tr>
+                                        <td>{{ $month }}</td>
+                                        <td class="text-end">Rp {{ number_format((float) $total, 0, ',', '.') }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
+            </div>
+        </div>
+    </div>
 
-        @if($bookings->count() > 0)
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-transparent">
+            <h2 class="h5 mb-0">Riwayat pekerjaan selesai</h2>
+        </div>
+        @if($bookings->isEmpty())
+            <div class="card-body text-center py-5">
+                <p class="text-muted mb-0">Belum ada pekerjaan selesai.</p>
+            </div>
+        @else
             <div class="table-responsive">
-                <table class="table table-hover mb-0 table-sm">
+                <table class="table align-middle mb-0">
                     <thead>
                         <tr>
-                            <th style="width: 12%;">No</th>
-                            <th style="width: 12%;">Tanggal</th>
-                            <th style="width: 15%;">Layanan</th>
-                            <th style="width: 18%;">Pelanggan</th>
-                            <th style="width: 12%;">Harga</th>
-                            <th style="width: 12%;">Status</th>
-                            <th style="width: 7%;">Aksi</th>
+                            <th>No.</th>
+                            <th>Pelanggan</th>
+                            <th>Layanan</th>
+                            <th>Tanggal selesai</th>
+                            <th>Pembayaran</th>
+                            <th class="text-end">Jumlah</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach($bookings as $index => $booking)
+                        @foreach($bookings as $booking)
                             <tr>
-                                <td>{{ ($bookings->currentPage() - 1) * $bookings->perPage() + $index + 1 }}</td>
-                                <td>{{ $booking->updated_at->format('d/m/Y') }}</td>
-                                <td>{{ $booking->service->name }}</td>
-                                <td>{{ $booking->customer->name ?? '-' }}</td>
-                                <td><strong>Rp {{ number_format($booking->total_price, 0, ',', '.') }}</strong></td>
+                                <td>#{{ $booking->id }}</td>
+                                <td>{{ $booking->customer->name ?? 'Pelanggan' }}</td>
+                                <td>{{ $booking->service->name ?? 'Layanan' }}</td>
+                                <td>{{ $booking->updated_at?->format('d M Y') ?? '-' }}</td>
                                 <td>
                                     @if($booking->invoice)
-                                        <span class="badge @if($booking->invoice->status === 'paid') bg-success @else bg-warning @endif">
-                                            {{ ucfirst($booking->invoice->status) }}
+                                        <span class="badge {{ $booking->invoice->status === 'paid' ? 'bg-success' : 'bg-warning text-dark' }}">
+                                            {{ ucfirst(str_replace('_', ' ', $booking->invoice->status)) }}
                                         </span>
                                     @else
-                                        <span class="badge bg-secondary">-</span>
+                                        <span class="badge bg-secondary">Belum ada invoice</span>
                                     @endif
                                 </td>
-                                <td>
-                                    <a href="{{ route('technician.tasks.show', $booking) }}" class="btn btn-sm btn-outline-primary">
-                                        <i class="bi bi-eye"></i>
-                                    </a>
-                                </td>
+                                <td class="text-end">Rp {{ number_format((float) ($booking->invoice?->total ?? 0), 0, ',', '.') }}</td>
                             </tr>
                         @endforeach
                     </tbody>
                 </table>
             </div>
-
-            <!-- Pagination -->
-            <div class="d-flex justify-content-between align-items-center p-3 border-top">
-                <span class="text-muted small">Menampilkan {{ $bookings->firstItem() }} - {{ $bookings->lastItem() }} dari {{ $bookings->total() }} pekerjaan</span>
-                {{ $bookings->links() }}
-            </div>
-        @else
-            <div class="card-body text-center py-5">
-                <i class="bi bi-inbox" style="font-size: 3rem; color: #999;"></i>
-                <h5 class="mt-3">Belum ada pekerjaan selesai</h5>
-                <p class="text-muted">Rincian pekerjaan yang selesai akan ditampilkan di sini.</p>
-            </div>
+            <div class="card-body">{{ $bookings->links() }}</div>
         @endif
     </div>
+</div>
 @endsection

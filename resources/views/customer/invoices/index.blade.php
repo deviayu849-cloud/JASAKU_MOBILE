@@ -88,6 +88,9 @@
                     </thead>
                     <tbody>
                         @foreach($invoices as $invoice)
+                            @php
+                                $invoicePendingPayment = $invoice->payments()->pending()->latest('id')->first();
+                            @endphp
                             <tr>
                                 <td>
                                     <strong>#{{ $invoice->invoice_number }}</strong>
@@ -106,6 +109,10 @@
                                         <span class="badge bg-success">
                                             <i class="fas fa-check-circle"></i> Lunas
                                         </span>
+                                    @elseif($invoicePendingPayment)
+                                        <span class="badge bg-info text-dark">
+                                            <i class="bi bi-hourglass-split"></i> Menunggu Verifikasi
+                                        </span>
                                     @else
                                         <span class="badge bg-danger">
                                             <i class="fas fa-times-circle"></i> Belum Dibayar
@@ -114,7 +121,7 @@
                                 </td>
                                 <td>
                                     {{ $invoice->due_date ? $invoice->due_date->format('d M Y') : '-' }}
-                                    @if($invoice->status === 'unpaid' && $invoice->due_date && $invoice->due_date->isPast())
+                                    @if($invoice->status !== 'paid' && !$invoicePendingPayment && $invoice->due_date && $invoice->due_date->isPast())
                                         <br><small class="text-danger">JATUH TEMPO</small>
                                     @endif
                                 </td>
@@ -124,10 +131,16 @@
                                             <i class="fas fa-eye"></i> Lihat
                                         </a>
                                         
-                                        @if($invoice->status === 'unpaid')
-                                            <a href="{{ route('customer.payment.form', $invoice) }}" class="btn btn-sm btn-primary">
-                                                <i class="fas fa-money-bill"></i> Bayar
-                                            </a>
+                                        @if($invoice->status !== 'paid')
+                                            @if($invoicePendingPayment)
+                                                <a href="{{ route('customer.payment.progress', $invoicePendingPayment) }}" class="btn btn-sm btn-info text-dark">
+                                                    <i class="bi bi-hourglass-split"></i> Status
+                                                </a>
+                                            @else
+                                                <a href="{{ route('customer.payment.checkout', $invoice) }}" class="btn btn-sm btn-primary">
+                                                    <i class="fas fa-money-bill"></i> Bayar
+                                                </a>
+                                            @endif
                                         @endif
                                     </div>
                                 </td>

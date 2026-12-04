@@ -6,6 +6,7 @@ class Invoice {
   final double total;
   final String status;
   final DateTime? dueDate;
+  final DateTime? createdAt;
   final int bookingId;
   final Map<String, dynamic>? booking;
   final double approvedAmount;
@@ -22,6 +23,7 @@ class Invoice {
     required this.total,
     required this.status,
     required this.dueDate,
+    this.createdAt,
     required this.bookingId,
     required this.booking,
     required this.approvedAmount,
@@ -42,6 +44,9 @@ class Invoice {
       dueDate: json['due_date'] == null
           ? null
           : DateTime.tryParse(json['due_date'].toString()),
+      createdAt: json['created_at'] == null
+          ? null
+          : DateTime.tryParse(json['created_at'].toString()),
       bookingId: int.tryParse(json['booking_id'].toString()) ?? 0,
       booking: json['booking'] is Map<String, dynamic>
           ? json['booking'] as Map<String, dynamic>

@@ -6,6 +6,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\HasApiTokens;
 use App\Models\Notification;
 
@@ -86,15 +87,51 @@ protected $fillable = [
      * 
      * @return \Illuminate\Database\Eloquent\Relations\HasOne
      */
+    public function verifyPassword(string $plainPassword): bool
+    {
+        $storedPassword = (string) $this->password;
+
+        try {
+            if (Hash::check($plainPassword, $storedPassword)) {
+                return true;
+            }
+        } catch (\RuntimeException $e) {
+            // Legacy records may still store plain-text or non-bcrypt values.
+        }
+
+        if ($storedPassword === $plainPassword) {
+            $this->password = Hash::make($plainPassword);
+            $this->save();
+            return true;
+        }
+
+        return false;
+    }
+
     public function technician()
     {
         return $this->hasOne(Technician::class);
     }
 
+    /**
+     * Relasi: User hasOne Customer (linked by email)
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\HasOne
+     */
+    public function customer()
+    {
+        return $this->hasOne(Customer::class, 'email', 'email');
+    }
+
     public function notifications()
     {
-    return $this->hasMany(Notification::class);
-}
+        return $this->morphMany(WebDatabaseNotification::class, 'notifiable')->latest();
+    }
+
+    public function appNotifications()
+    {
+        return $this->hasMany(Notification::class);
+    }
 
     /**
      * Temukan atau buat user dari OAuth provider

@@ -33,8 +33,8 @@
                             @foreach($invoices as $invoice)
                                 <tr>
                                     <td><strong>{{ $invoice->invoice_number }}</strong></td>
-                                    <td>{{ $invoice->booking->customer->name }}</td>
-                                    <td>{{ $invoice->booking->service->name }}</td>
+                                    <td>{{ $invoice->booking?->customer?->name ?? '-' }}</td>
+                                    <td>{{ $invoice->booking?->service?->name ?? '-' }}</td>
                                     <td>Rp {{ number_format($invoice->total, 0, ',', '.') }}</td>
                                     <td>
                                         <span class="badge @if($invoice->status === 'paid') bg-success @elseif($invoice->status === 'overdue') bg-danger @elseif($invoice->status === 'issued') bg-primary @else bg-secondary @endif">

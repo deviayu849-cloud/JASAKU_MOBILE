@@ -3,9 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Booking;
-use App\Models\Notification;
+use App\Models\Rating;
 use App\Models\Technician;
-use App\Models\User;
+use App\Services\FinancialSummaryService;
 use Illuminate\Support\Facades\Auth;
 
 /**
@@ -90,17 +90,15 @@ class TechnicianDashboardController extends Controller
     {
         // Get currently authenticated user
         $user = Auth::user();
+        $technician = Technician::where('user_id', $user->id)->first();
+
+        if (!$technician) {
+            abort(404, 'Data teknisi tidak ditemukan');
+        }
 
         // ===== FETCH TECHNICIAN'S BOOKINGS =====
-        $technician = Technician::where('user_id', $user->id)->first();
-        $technicianId = $technician ? $technician->id : $user->id;
-        
-        // Get all bookings assigned to this technician
-        $allBookings = Booking::where(function($q) use ($technicianId, $user) {
-                $q->where('technician_id', $technicianId)
-                  ->orWhere('technician_id', $user->id);
-            })
-            ->with('customer', 'service', 'rating')
+        $allBookings = Booking::where('technician_id', $technician->id)
+            ->with('customer', 'service')
             ->get();
 
         // ===== STATISTICS =====
@@ -125,17 +123,8 @@ class TechnicianDashboardController extends Controller
             ->count();
         
         // Calculate average rating dari completed bookings
-        $completedBookingsWithRating = $allBookings
-            ->where('status', 'completed')
-            ->filter(function($booking) {
-                return $booking->rating !== null;
-            });
-        
-        $averageRating = $completedBookingsWithRating->count() > 0
-            ? $completedBookingsWithRating->map(function($booking) {
-                return $booking->rating->rating; // Get rating value from Rating model
-            })->avg()
-            : 0;
+        $averageRating = Rating::where('technician_id', $technician->id)
+            ->avg('rating') ?? 0;
 
         // ===== UPCOMING BOOKINGS =====
         
@@ -152,26 +141,16 @@ class TechnicianDashboardController extends Controller
         // ===== COMPLETED BOOKINGS WITH PAGINATION =====
         
         // Get completed bookings dengan pagination untuk history viewing
-        $completedBookings = Booking::where(function($q) use ($technicianId, $user) {
-                $q->where('technician_id', $technicianId)
-                  ->orWhere('technician_id', $user->id);
-            })
+        $completedBookings = Booking::where('technician_id', $technician->id)
             ->where('status', 'completed')
             ->with('customer', 'service')
             ->orderBy('updated_at', 'desc')
             ->paginate(10);
 
-        // ===== NOTIFICATIONS =====
-        $recentNotifications = Notification::where('user_id', $user->id)
-            ->latest()
-            ->take(5)
-            ->get();
-        $unreadNotificationsCount = Notification::where('user_id', $user->id)
-            ->where('is_read', false)
-            ->count();
-
         // ===== RETURN VIEW =====
         
+        $earningsPeriods = (new FinancialSummaryService())->technicianEarnings($technician->id);
+
         // Pass all data to technician dashboard view
         return view('technician.dashboard', [
             'stats' => [
@@ -179,14 +158,13 @@ class TechnicianDashboardController extends Controller
                 'active_bookings' => $activeBookingsCount,
                 'completed_bookings' => $completedBookingsCount,
                 'average_rating' => $averageRating,
-                'unread_notifications' => $unreadNotificationsCount,
             ],
+            'earningsPeriods' => $earningsPeriods,
             'activeBookings' => $activeBookings,
             'upcomingBookings' => $upcomingBookings,
             'completedBookings' => $completedBookings,
-            'recentNotifications' => $recentNotifications,
-            'unreadNotificationsCount' => $unreadNotificationsCount,
             'user' => $user,
+            'technician' => $technician,
         ]);
     }
 }

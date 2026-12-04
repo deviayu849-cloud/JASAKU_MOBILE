@@ -1,69 +1,82 @@
 @extends('layouts.app')
 
 @section('title', 'Edit Teknisi')
+@section('page-title', 'Edit Teknisi')
 
 @section('content')
-    <div class="page-title">
-        <i class="bi bi-tools"></i>
-        <h1>Edit Teknisi</h1>
+<div class="container-fluid">
+    <div class="page-title mb-4">
+        <div class="page-title-icon"><i class="bi bi-pencil-square"></i></div>
+        <div>
+            <h1 class="h3 mb-1">Edit Teknisi: {{ $technician->name }}</h1>
+            <p class="text-muted small mb-0">Perbarui informasi kontak, spesialisasi jasa, dan status teknisi.</p>
+        </div>
     </div>
 
-    <div class="card" style="max-width: 600px;">
-        <div class="card-header">
-            <i class="bi bi-pencil"></i> Form Edit Teknisi
-        </div>
-        <div class="card-body">
+    <div class="card border-0 shadow-sm" style="max-width: 760px;">
+        <div class="card-body p-4">
             <form action="{{ route('technicians.update', $technician) }}" method="POST">
-                @csrf @method('PUT')
-                <div class="mb-3">
-                    <label for="name" class="form-label">Nama *</label>
-                    <input type="text" class="form-control @error('name') is-invalid @enderror" id="name" name="name" value="{{ old('name', $technician->name) }}" required>
-                    @error('name')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                @csrf
+                @method('PUT')
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="name" class="form-label">Nama Lengkap <span class="text-danger">*</span></label>
+                        <input type="text" id="name" name="name" class="form-control @error('name') is-invalid @enderror" value="{{ old('name', $technician->name) }}" required>
+                        @error('name')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="phone" class="form-label">Nomor Telepon <span class="text-danger">*</span></label>
+                        <input type="text" id="phone" name="phone" class="form-control @error('phone') is-invalid @enderror" value="{{ old('phone', $technician->phone) }}" required>
+                        @error('phone')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="email" class="form-label">Email <span class="text-danger">*</span></label>
+                        <input type="email" id="email" name="email" class="form-control @error('email') is-invalid @enderror" value="{{ old('email', $technician->email) }}" required>
+                        @error('email')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+
+                    <div class="col-md-6">
+                        <label for="status" class="form-label">Status Ketersediaan <span class="text-danger">*</span></label>
+                        <select id="status" name="status" class="form-select @error('status') is-invalid @enderror" required>
+                            <option value="available" @selected(old('status', $technician->status) === 'available')>Tersedia (Available)</option>
+                            <option value="busy" @selected(old('status', $technician->status) === 'busy')>Sedang Bertugas (Busy)</option>
+                            <option value="inactive" @selected(old('status', $technician->status) === 'inactive')>Tidak Aktif (Inactive)</option>
+                        </select>
+                        @error('status')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+
+                    <div class="col-12">
+                        <label for="specialization" class="form-label">Spesialisasi Jasa <span class="text-danger">*</span></label>
+                        <input type="text" id="specialization" name="specialization" list="specializationOptions" class="form-control @error('specialization') is-invalid @enderror" value="{{ old('specialization', $technician->specialization) }}" required>
+                        <datalist id="specializationOptions">
+                            <option value="AC">
+                            <option value="Gadget">
+                            <option value="AC & Gadget">
+                            <option value="AC Split & Maintenance">
+                            <option value="Gadget Smartphone & Laptop">
+                        </datalist>
+                        <small class="text-muted">Sertakan kata <strong>AC</strong> atau <strong>Gadget</strong> agar cocok otomatis di form pemesanan.</small>
+                        @error('specialization')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
+
+                    <div class="col-12">
+                        <label for="address" class="form-label">Alamat</label>
+                        <textarea id="address" name="address" class="form-control @error('address') is-invalid @enderror" rows="3">{{ old('address', $technician->address) }}</textarea>
+                        @error('address')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                    </div>
                 </div>
 
-                <div class="mb-3">
-                    <label for="phone" class="form-label">Telepon *</label>
-                    <input type="text" class="form-control @error('phone') is-invalid @enderror" id="phone" name="phone" value="{{ old('phone', $technician->phone) }}" required>
-                    @error('phone')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                </div>
-
-                <div class="mb-3">
-                    <label for="email" class="form-label">Email *</label>
-                    <input type="email" class="form-control @error('email') is-invalid @enderror" id="email" name="email" value="{{ old('email', $technician->email) }}" required>
-                    @error('email')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                </div>
-
-                <div class="mb-3">
-                    <label for="address" class="form-label">Alamat</label>
-                    <textarea class="form-control @error('address') is-invalid @enderror" id="address" name="address" rows="3">{{ old('address', $technician->address) }}</textarea>
-                    @error('address')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                </div>
-
-                <div class="mb-3">
-                    <label for="specialization" class="form-label">Spesialisasi *</label>
-                    <input type="text" class="form-control @error('specialization') is-invalid @enderror" id="specialization" name="specialization" value="{{ old('specialization', $technician->specialization) }}" required>
-                    @error('specialization')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                </div>
-
-                <div class="mb-3">
-                    <label for="status" class="form-label">Status *</label>
-                    <select class="form-control @error('status') is-invalid @enderror" id="status" name="status" required>
-                        <option value="available" @if(old('status', $technician->status) === 'available') selected @endif>Tersedia</option>
-                        <option value="busy" @if(old('status', $technician->status) === 'busy') selected @endif>Sibuk</option>
-                        <option value="inactive" @if(old('status', $technician->status) === 'inactive') selected @endif>Tidak Aktif</option>
-                    </select>
-                    @error('status')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                </div>
-
-                <div class="d-flex gap-2">
+                <div class="mt-4 d-flex gap-2">
                     <button type="submit" class="btn btn-primary">
-                        <i class="bi bi-check-circle"></i> Perbarui
+                        <i class="bi bi-check-circle me-1"></i>Simpan Perubahan
                     </button>
-                    <a href="{{ route('technicians.show', $technician) }}" class="btn btn-secondary">
-                        <i class="bi bi-arrow-left"></i> Kembali
-                    </a>
+                    <a href="{{ route('technicians.show', $technician) }}" class="btn btn-outline-secondary">Batal</a>
                 </div>
             </form>
         </div>
     </div>
+</div>
 @endsection

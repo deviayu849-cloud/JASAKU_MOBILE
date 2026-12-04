@@ -126,22 +126,23 @@ class TechnicianController extends Controller
             'status' => 'required|in:available,busy,inactive',
         ]);
 
-        // Create technician profile
-        Technician::create([
-            'name' => $validated['name'],
-            'phone' => $validated['phone'],
-            'email' => $validated['email'],
-            'address' => $validated['address'],
-            'specialization' => $validated['specialization'],
-            'status' => $validated['status'],
-        ]);
-
-        // Create user account untuk login
-        User::create([
+        // Create user account untuk login terlebih dahulu agar user_id langsung terhubung
+        $user = User::create([
             'name' => $validated['name'],
             'email' => $validated['email'],
             'password' => Hash::make($validated['password']),
             'role' => 'technician',
+        ]);
+
+        // Create technician profile terhubung ke user_id
+        Technician::create([
+            'user_id' => $user->id,
+            'name' => $validated['name'],
+            'phone' => $validated['phone'],
+            'email' => $validated['email'],
+            'address' => $validated['address'] ?? null,
+            'specialization' => $validated['specialization'],
+            'status' => $validated['status'],
         ]);
         
         return redirect()->route('technicians.index')->with('success', 

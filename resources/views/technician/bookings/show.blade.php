@@ -1,305 +1,133 @@
 @extends('layouts.app')
 
-@section('title', 'Detail Pesanan - Technician')
+@section('title', 'Detail Pesanan')
+@section('page-title', 'Detail Pesanan')
 
 @section('content')
+<div class="container-fluid">
     <div class="page-title">
-        <i class="bi bi-calendar-check"></i>
-        <h1>Detail Pesanan</h1>
+        <div class="page-title-icon"><i class="bi bi-clipboard-check"></i></div>
+        <div>
+            <h1 class="h3 mb-1">Detail Pesanan #{{ $booking->id }}</h1>
+            <div class="text-muted">Informasi pesanan dan layanan pelanggan.</div>
+        </div>
     </div>
 
-    <div class="row">
-        <!-- Main Content -->
+    <div class="row g-4">
         <div class="col-lg-8">
-            <!-- Booking Header Card -->
-            <div class="card border-0 shadow-sm mb-4">
-                <div class="card-body">
-                    <div class="row mb-3">
-                        <div class="col-md-6">
-                            <h6 class="text-muted mb-1">Waktu Jadwal</h6>
-                            <h5 class="mb-0">
-                                <i class="bi bi-calendar-event text-primary"></i>
-                                {{ $booking->scheduled_date->format('l, d F Y') }}
-                            </h5>
-                            <p class="text-muted mb-0">Pukul {{ $booking->scheduled_date->format('H:i') }} WITA</p>
-                        </div>
-                        <div class="col-md-6">
-                            <h6 class="text-muted mb-1">Status Pesanan</h6>
-                            <div>
-                                @if($booking->status === 'pending')
-                                    <span class="badge bg-warning text-dark" style="padding: 0.5rem 1rem; font-size: 0.9rem;">
-                                        <i class="bi bi-hourglass-split"></i> Menunggu Konfirmasi
-                                    </span>
-                                @elseif($booking->status === 'confirmed')
-                                    <span class="badge bg-info text-white" style="padding: 0.5rem 1rem; font-size: 0.9rem;">
-                                        <i class="bi bi-check-circle"></i> Dikonfirmasi
-                                    </span>
-                                @elseif($booking->status === 'completed')
-                                    <span class="badge bg-success text-white" style="padding: 0.5rem 1rem; font-size: 0.9rem;">
-                                        <i class="bi bi-check2-circle"></i> Selesai
-                                    </span>
-                                @elseif($booking->status === 'cancelled')
-                                    <span class="badge bg-danger text-white" style="padding: 0.5rem 1rem; font-size: 0.9rem;">
-                                        <i class="bi bi-x-circle"></i> Dibatalkan
-                                    </span>
-                                @endif
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Customer Information -->
-            <div class="card border-0 shadow-sm mb-4">
-                <div class="card-header bg-light border-0">
-                    <h6 class="mb-0"><i class="bi bi-person-circle"></i> Informasi Pelanggan</h6>
-                </div>
-                <div class="card-body">
-                    <div class="row">
-                        <div class="col-md-6">
-                            <p class="mb-2">
-                                <strong>Nama Pelanggan:</strong><br>
-                                {{ $booking->customer->name }}
-                            </p>
-                            <p class="mb-0">
-                                <strong>Nomor Telepon:</strong><br>
-                                <a href="tel:{{ $booking->customer->phone }}">{{ $booking->customer->phone }}</a>
-                            </p>
-                        </div>
-                        <div class="col-md-6">
-                            <p class="mb-2">
-                                <strong>Email:</strong><br>
-                                <a href="mailto:{{ $booking->customer->email }}">{{ $booking->customer->email }}</a>
-                            </p>
-                            <p class="mb-0">
-                                <strong>Alamat:</strong><br>
-                                {{ $booking->customer->address ?? '-' }}
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Service Information -->
-            <div class="card border-0 shadow-sm mb-4">
-                <div class="card-header bg-light border-0">
-                    <h6 class="mb-0"><i class="bi bi-tools"></i> Detail Layanan</h6>
-                </div>
-                <div class="card-body">
-                    <div class="row">
-                        <div class="col-md-6">
-                            <p class="mb-2">
-                                <strong>Jenis Layanan:</strong><br>
-                                <span class="badge bg-light text-dark" style="padding: 0.5rem 0.75rem;">
-                                    {{ $booking->service->name }}
-                                </span>
-                            </p>
-                            <p class="mb-0">
-                                <strong>Deskripsi:</strong><br>
-                                {{ $booking->service->description ?? '-' }}
-                            </p>
-                        </div>
-                        <div class="col-md-6">
-                            <p class="mb-2">
-                                <strong>Lokasi Servis:</strong><br>
-                                {{ $booking->service_location }}
-                            </p>
-                            <p class="mb-0">
-                                <strong>Catatan Pelanggan:</strong><br>
-                                <small>{{ $booking->notes ?? '-' }}</small>
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Invoice Information (if exists) -->
-            @if($booking->invoice)
-                <div class="card border-0 shadow-sm mb-4">
-                    <div class="card-header bg-light border-0">
-                        <h6 class="mb-0"><i class="bi bi-receipt"></i> Informasi Invoice</h6>
-                    </div>
-                    <div class="card-body">
-                        <div class="row">
-                            <div class="col-md-6">
-                                <p class="mb-2">
-                                    <strong>Nomor Invoice:</strong><br>
-                                    {{ $booking->invoice->invoice_number }}
-                                </p>
-                                <p class="mb-0">
-                                    <strong>Subtotal:</strong><br>
-                                    Rp {{ number_format($booking->invoice->subtotal, 0, ',', '.') }}
-                                </p>
-                            </div>
-                            <div class="col-md-6">
-                                <p class="mb-2">
-                                    <strong>Pajak (PPN):</strong><br>
-                                    Rp {{ number_format($booking->invoice->tax, 0, ',', '.') }}
-                                </p>
-                                <p class="mb-0">
-                                    <strong>Total:</strong><br>
-                                    <strong style="color: #28a745;">Rp {{ number_format($booking->invoice->total, 0, ',', '.') }}</strong>
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            @endif
-
-            <!-- Action Buttons -->
             <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
+                    <h2 class="h5 mb-0">Informasi Layanan</h2>
+                    <span class="badge {{ $booking->status }}">{{ str_replace('_', ' ', ucfirst($booking->status)) }}</span>
+                </div>
                 <div class="card-body">
-                    <div class="btn-group w-100" role="group">
-                        @if($booking->status === 'pending')
-                            <form method="POST" action="{{ route('technician.bookings.accept', $booking) }}" class="flex-fill">
-                                @csrf
-                                <button type="submit" class="btn btn-success w-100"
-                                        onclick="return confirm('Apakah Anda yakin ingin menerima pesanan ini?');">
-                                    <i class="bi bi-check-circle"></i> Terima Pesanan
-                                </button>
-                            </form>
-                            <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#rejectModal">
-                                <i class="bi bi-x-circle"></i> Tolak Pesanan
-                            </button>
-                        @elseif($booking->status === 'confirmed')
-                            <form method="POST" action="{{ route('technician.bookings.markAsCompleted', $booking) }}" class="flex-fill">
-                                @csrf
-                                <button type="submit" class="btn btn-primary w-100"
-                                        onclick="return confirm('Tandai pesanan ini sebagai selesai?');">
-                                    <i class="bi bi-check2-circle"></i> Tandai Selesai
-                                </button>
-                            </form>
+                    <dl class="row mb-0">
+                        <dt class="col-sm-4">Layanan</dt>
+                        <dd class="col-sm-8">{{ $booking->service->name ?? 'Layanan' }}</dd>
+                        <dt class="col-sm-4">Jadwal</dt>
+                        <dd class="col-sm-8">{{ $booking->scheduled_date?->format('d M Y, H:i') ?? '-' }}</dd>
+                        <dt class="col-sm-4">Harga</dt>
+                        <dd class="col-sm-8">Rp {{ number_format((float) $booking->total_price, 0, ',', '.') }}</dd>
+                        <dt class="col-sm-4">Alamat layanan</dt>
+                        <dd class="col-sm-8">{{ $booking->service_location ?: ($booking->customer->address ?? '-') }}</dd>
+                        <dt class="col-sm-4">Catatan pelanggan</dt>
+                        <dd class="col-sm-8">{{ $booking->notes ?: '-' }}</dd>
+                        @if($booking->completion_notes)
+                            <dt class="col-sm-4">Catatan penyelesaian</dt>
+                            <dd class="col-sm-8">{{ $booking->completion_notes }}</dd>
                         @endif
-                        <a href="{{ route('technician.bookings.index') }}" class="btn btn-outline-secondary">
-                            <i class="bi bi-arrow-left"></i> Kembali
-                        </a>
-                    </div>
+                    </dl>
                 </div>
             </div>
         </div>
 
-        <!-- Sidebar -->
         <div class="col-lg-4">
-            <!-- Quick Info -->
-            <div class="card border-0 shadow-sm mb-4">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent">
+                    <h2 class="h5 mb-0">Pelanggan</h2>
+                </div>
                 <div class="card-body">
-                    <h6 class="mb-3 text-muted">
-                        <i class="bi bi-info-circle"></i> Informasi Singkat
-                    </h6>
-                    <p class="mb-2">
-                        <small><strong>ID Pesanan:</strong></small><br>
-                        <small class="text-monospace">#{{ $booking->id }}</small>
-                    </p>
-                    <p class="mb-2">
-                        <small><strong>Dibuat:</strong></small><br>
-                        <small>{{ $booking->created_at->format('d M Y H:i') }}</small>
-                    </p>
-                    <p class="mb-0">
-                        <small><strong>Diupdate:</strong></small><br>
-                        <small>{{ $booking->updated_at->format('d M Y H:i') }}</small>
-                    </p>
+                    <div class="fw-semibold">{{ $booking->customer->name ?? 'Pelanggan' }}</div>
+                    <div class="text-muted">{{ $booking->customer->email ?? '-' }}</div>
+                    <div class="mt-2">{{ $booking->customer->phone ?? '-' }}</div>
                 </div>
             </div>
 
-            <!-- Ratings (if completed) -->
-            @if($booking->status === 'completed' && $booking->rating)
-                <div class="card border-0 shadow-sm">
-                    <div class="card-header bg-light border-0">
-                        <h6 class="mb-0"><i class="bi bi-star-fill text-warning"></i> Rating Pelanggan</h6>
-                    </div>
-                    <div class="card-body">
-                        <div class="mb-3">
-                            <div class="d-flex justify-content-between mb-1">
-                                <strong>Penilaian Pelanggan</strong>
-                                <span class="text-warning">
-                                    @for($i = 0; $i < ($booking->rating->rating ?? 0); $i++)
-                                        <i class="bi bi-star-fill"></i>
-                                    @endfor
-                                </span>
-                            </div>
-                            <p class="text-muted mb-0">
-                                <small>{{ $booking->rating->review ?? 'Tidak ada ulasan tertulis.' }}</small>
-                            </p>
-                        </div>
-                    </div>
+            <div class="card border-0 shadow-sm mt-4">
+                <div class="card-header bg-transparent">
+                    <h2 class="h6 mb-0"><i class="bi bi-lightning-charge me-1"></i>Aksi Pengerjaan</h2>
                 </div>
-            @endif
-        </div>
-    </div>
-
-    <!-- Reject Modal -->
-    <div class="modal fade" id="rejectModal" tabindex="-1">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">Tolak Pesanan</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <form method="POST" action="{{ route('technician.bookings.reject', $booking) }}">
-                    @csrf
-                    <div class="modal-body">
-                        <p class="text-muted mb-3">Silakan berikan alasan mengapa Anda menolak pesanan ini.</p>
-                        <div class="mb-3">
-                            <label class="form-label">Alasan Penolakan <span class="text-danger">*</span></label>
-                            <textarea class="form-control @error('reason') is-invalid @enderror"
-                                      name="reason"
-                                      rows="4"
-                                      placeholder="Jelaskan alasan penolakan..."
-                                      required></textarea>
-                            @error('reason')
-                                <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
+                <div class="card-body">
+                    @if($booking->status === 'pending')
+                        <form action="{{ route('technician.bookings.accept', $booking) }}" method="POST" class="mb-2">
+                            @csrf
+                            <button type="submit" class="btn btn-success w-100">
+                                <i class="bi bi-check-circle me-1"></i>Terima Pesanan
+                            </button>
+                        </form>
+                        <form action="{{ route('technician.bookings.reject', $booking) }}" method="POST">
+                            @csrf
+                            <label for="reason" class="form-label">Alasan menolak</label>
+                            <textarea id="reason" name="reason" class="form-control mb-2" rows="3" minlength="10" required>{{ old('reason') }}</textarea>
+                            @error('reason')<div class="text-danger small mb-2">{{ $message }}</div>@enderror
+                            <button type="submit" class="btn btn-outline-danger w-100">
+                                <i class="bi bi-x-circle me-1"></i>Tolak Pesanan
+                            </button>
+                        </form>
+                    @elseif($booking->status === 'confirmed')
+                        <p class="small text-muted mb-3">
+                            Pesanan sudah dikonfirmasi. Klik tombol di bawah saat Anda mulai mengerjakan layanan ini.
+                        </p>
+                        <form action="{{ route('technician.tasks.start', $booking) }}" method="POST">
+                            @csrf
+                            <button type="submit" class="btn btn-primary w-100">
+                                <i class="bi bi-play-circle me-1"></i>Mulai Mengerjakan
+                            </button>
+                        </form>
+                    @elseif($booking->status === 'in_progress')
+                        <p class="small text-muted mb-3">
+                            Pekerjaan sedang berlangsung. Klik <strong>Selesai Pengerjaan</strong> jika sudah beres — invoice akan otomatis dikirim ke pelanggan untuk pembayaran.
+                        </p>
+                        <form action="{{ route('technician.bookings.markAsCompleted', $booking) }}" method="POST">
+                            @csrf
+                            <label for="completion_notes" class="form-label">Catatan Penyelesaian (Opsional)</label>
+                            <textarea
+                                id="completion_notes"
+                                name="completion_notes"
+                                class="form-control mb-3 @error('completion_notes') is-invalid @enderror"
+                                rows="3"
+                                maxlength="500"
+                                placeholder="Contoh: Layar sudah diganti dan dites normal..."
+                            >{{ old('completion_notes') }}</textarea>
+                            @error('completion_notes')<div class="invalid-feedback d-block mb-2">{{ $message }}</div>@enderror
+                            <button type="submit" class="btn btn-success w-100">
+                                <i class="bi bi-check2-circle me-1"></i>Selesai Pengerjaan
+                            </button>
+                        </form>
+                    @elseif($booking->status === 'completed')
+                        <div class="alert alert-success small mb-3">
+                            <i class="bi bi-check-circle-fill me-1"></i>
+                            <strong>Pekerjaan Selesai!</strong>
+                            @if($booking->invoice)
+                                <div class="mt-2 pt-2 border-top">
+                                    <div>Invoice: <strong>{{ $booking->invoice->invoice_number }}</strong></div>
+                                    <div>Total Tagihan: <strong>Rp {{ number_format((float) $booking->invoice->total, 0, ',', '.') }}</strong></div>
+                                    <div class="mt-1">
+                                        Status Bayar:
+                                        @if($booking->invoice->status === 'paid')
+                                            <span class="badge bg-success">Sudah Lunas</span>
+                                        @else
+                                            <span class="badge bg-warning text-dark">Menunggu Pembayaran Pelanggan</span>
+                                        @endif
+                                    </div>
+                                </div>
+                            @endif
                         </div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-danger">
-                            <i class="bi bi-x-circle"></i> Tolak Pesanan
-                        </button>
-                    </div>
-                </form>
+                    @endif
+                    <a href="{{ route('technician.bookings.index') }}" class="btn btn-outline-secondary w-100 mt-2">Kembali ke Pesanan</a>
+                </div>
             </div>
         </div>
     </div>
+</div>
 @endsection
-
-@push('styles')
-    <style>
-        .page-title {
-            display: flex;
-            align-items: center;
-            gap: 1rem;
-            margin-bottom: 2rem;
-            padding-bottom: 1rem;
-            border-bottom: 2px solid #e9ecef;
-        }
-
-        .page-title i {
-            font-size: 2rem;
-            color: #0066cc;
-        }
-
-        .page-title h1 {
-            font-size: 1.8rem;
-            margin: 0;
-            color: #333;
-        }
-
-        .text-monospace {
-            font-family: 'Courier New', monospace;
-            font-size: 0.9rem;
-        }
-
-        .btn-group .btn {
-            border-radius: 0;
-        }
-
-        .btn-group .btn:first-child {
-            border-radius: 0.375rem 0 0 0.375rem;
-        }
-
-        .btn-group .btn:last-child {
-            border-radius: 0 0.375rem 0.375rem 0;
-        }
-    </style>
-@endpush

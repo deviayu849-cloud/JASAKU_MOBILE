@@ -8,6 +8,7 @@ use App\Models\Invoice;
 use App\Models\Service;
 use App\Models\Slider;
 use App\Models\Technician;
+use App\Services\FinancialSummaryService;
 
 /**
  * DashboardController
@@ -49,40 +50,51 @@ class DashboardController extends Controller
         // ===== STATISTICS =====
         // Query data untuk statistics cards
 
-        $totalCustomers = Customer::count(); // Total customers
-        $totalBookings = Booking::count(); // Total bookings
-        $completedBookings = Booking::where('status', 'completed')->count(); // Completed bookings
-        $pendingBookings = Booking::where('status', 'pending')->count(); // Pending bookings
-        $totalRevenue = Invoice::where('status', 'paid')->sum('total'); // Total revenue dari paid invoices
-        $availableTechnicians = Technician::where('status', 'available')->count(); // Available technicians
+        $totalCustomers = Customer::count();
+        $totalBookings = Booking::count();
+        $completedBookings = Booking::where('status', 'completed')->count();
+        $pendingBookings = Booking::where('status', 'pending')->count();
+        $cancelledBookings = Booking::where('status', 'cancelled')->count();
+        $inProgressBookings = Booking::where('status', 'in_progress')->count();
+        $financialSummary = new FinancialSummaryService();
+        $totalRevenue = Invoice::where('status', 'paid')->sum('total');
+        $revenuePeriods = $financialSummary->adminRevenue();
+        $adminPocket = $financialSummary->adminPocket();
+        $monthlyRevenue = $revenuePeriods['monthly']['amount'];
+        $availableTechnicians = Technician::where('status', 'available')->count();
+        $totalTechnicians = Technician::count();
+        $totalServices = Service::count();
+        $todayBookings = Booking::whereDate('scheduled_date', today())->count();
 
         // ===== RECENT DATA =====
-        // Query data untuk recent items dengan eager loading relationships
-
-        $recentBookings = Booking::latest() // Get latest bookings
-            ->take(5) // Ambil 5 terakhir
-            ->with('customer', 'service', 'technician') // Eager load relationships untuk performa
+        $recentBookings = Booking::latest()
+            ->take(8)
+            ->with('customer', 'service', 'technician')
             ->get();
 
         // ===== CATALOG DATA =====
-        // Query data untuk list/catalog
-
-        $servicesData = Service::all(); // Semua services
-        $technicianStats = Technician::withCount('bookings')->get(); // Technicians dengan count bookings
+        $servicesData = Service::all();
+        $technicianStats = Technician::withCount('bookings')->get();
         
         // ===== SLIDER DATA =====
-        // Get active sliders untuk carousel di dashboard
         $sliders = Slider::getActive();
 
         // ===== RETURN VIEW =====
-        // Pass semua data ke view
         return view('dashboard', [
             'totalCustomers' => $totalCustomers,
             'totalBookings' => $totalBookings,
             'completedBookings' => $completedBookings,
             'pendingBookings' => $pendingBookings,
+            'cancelledBookings' => $cancelledBookings,
+            'inProgressBookings' => $inProgressBookings,
             'totalRevenue' => $totalRevenue,
+            'monthlyRevenue' => $monthlyRevenue,
+            'revenuePeriods' => $revenuePeriods,
+            'adminPocket' => $adminPocket,
             'availableTechnicians' => $availableTechnicians,
+            'totalTechnicians' => $totalTechnicians,
+            'totalServices' => $totalServices,
+            'todayBookings' => $todayBookings,
             'recentBookings' => $recentBookings,
             'servicesData' => $servicesData,
             'technicianStats' => $technicianStats,

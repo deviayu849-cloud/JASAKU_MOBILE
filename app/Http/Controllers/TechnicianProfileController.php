@@ -35,9 +35,9 @@ class TechnicianProfileController extends Controller
             'total_completed' => $technician->bookings()
                 ->where('status', 'completed')
                 ->count(),
-            'average_rating' => $technician->rating()
+            'average_rating' => $technician->ratings()
                 ->avg('rating') ?? 0,
-            'total_reviews' => $technician->rating()
+            'total_reviews' => $technician->ratings()
                 ->count(),
         ];
 
@@ -50,9 +50,8 @@ class TechnicianProfileController extends Controller
     public function edit()
     {
         $user = Auth::user();
-        $technician = Technician::where('user_id', $user->id)
-    ->with('user')
-    ->first();
+        $technician = Technician::where('user_id', $user->id)->first();
+
         if (!$technician) {
             abort(404, 'Data teknisi tidak ditemukan');
         }
@@ -74,14 +73,13 @@ class TechnicianProfileController extends Controller
 
         // Validate input
         $validated = $request->validate([
-    'name' => 'required|string|max:255',
-    'phone' => 'required|string|max:20',
-    'specialization' => 'nullable|string|max:100',
-    'description' => 'nullable|string|max:500',
-    'years_experience' => 'nullable|integer|min:0',
-    'photo' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
-]);
-
+            'name' => 'required|string|max:255',
+            'phone' => 'required|string|max:20',
+            'specialization' => 'nullable|string|max:100',
+            'description' => 'nullable|string|max:500',
+            'years_experience' => 'nullable|integer|min:0',
+            'photo' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:2048',
+        ]);
 
         // Handle photo upload
         if ($request->hasFile('photo')) {
@@ -96,10 +94,7 @@ class TechnicianProfileController extends Controller
 
         $technician->update($validated);
 
-        // Update user name if provided
-        if ($request->has('name')) {
-            $user->update(['name' => $request->input('name')]);
-        }
+        $user->update(['name' => $validated['name']]);
 
         return redirect()->route('technician.profile.show')
             ->with('success', '✓ Profil berhasil diperbarui');

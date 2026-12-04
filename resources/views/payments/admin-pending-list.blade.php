@@ -75,13 +75,15 @@
                                             'cash' => 'Tunai',
                                             'bank_transfer' => 'Transfer Bank',
                                             'e_wallet' => 'E-Wallet',
-                                            'credit_card' => 'Kartu Kredit'
+                                            'credit_card' => 'Kartu Kredit',
+                                            'qris' => 'QRIS'
                                         ];
                                         $methodColor = [
                                             'cash' => 'success',
                                             'bank_transfer' => 'info',
                                             'e_wallet' => 'warning',
-                                            'credit_card' => 'primary'
+                                            'credit_card' => 'primary',
+                                            'qris' => 'dark'
                                         ];
                                     @endphp
                                     <span class="badge bg-{{ $methodColor[$payment->payment_method] ?? 'secondary' }}">

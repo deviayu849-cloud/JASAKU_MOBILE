@@ -1,105 +1,99 @@
 @extends('layouts.app')
 
 @section('title', 'Detail Layanan')
+@section('page-title', 'Detail Layanan')
 
 @section('content')
-    <div class="page-title">
-        <i class="bi bi-wrench"></i>
-        <h1>Detail Layanan - {{ $service->name }}</h1>
+<div class="container-fluid">
+    <div class="page-header mb-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h1 class="h3 mb-1"><i class="bi bi-wrench-adjustable me-2"></i>{{ $service->name }}</h1>
+                <small class="text-muted">Detail layanan dan riwayat pemesanan</small>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{{ route('services.edit', $service) }}" class="btn btn-warning btn-sm">
+                    <i class="bi bi-pencil me-1"></i>Edit
+                </a>
+                <form action="{{ route('services.destroy', $service) }}" method="POST" onsubmit="return confirm('Yakin ingin menghapus layanan ini?')">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="btn btn-outline-danger btn-sm">
+                        <i class="bi bi-trash me-1"></i>Hapus
+                    </button>
+                </form>
+                <a href="{{ route('services.index') }}" class="btn btn-outline-secondary btn-sm">
+                    <i class="bi bi-arrow-left me-1"></i>Kembali
+                </a>
+            </div>
+        </div>
     </div>
 
-    <div class="row">
-        <div class="col-lg-4">
-            <div class="card">
-                <div class="card-header">
-                    <i class="bi bi-info-circle"></i> Informasi Layanan
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent">
+                    <h2 class="h6 mb-0 fw-bold">Informasi Layanan</h2>
                 </div>
                 <div class="card-body">
-                    <table class="table table-sm">
-                        <tr>
-                            <th>Nama:</th>
-                            <td>{{ $service->name }}</td>
-                        </tr>
-                        <tr>
-                            <th>Harga:</th>
-                            <td>Rp {{ number_format($service->price, 0, ',', '.') }}</td>
-                        </tr>
-                        <tr>
-                            <th>Durasi:</th>
-                            <td>{{ $service->duration_minutes }} menit</td>
-                        </tr>
-                        <tr>
-                            <th>Deskripsi:</th>
-                            <td>{{ $service->description ?? '-' }}</td>
-                        </tr>
-                    </table>
-                    <div class="d-flex gap-2">
-                        <a href="{{ route('services.edit', $service) }}" class="btn btn-sm btn-warning">
-                            <i class="bi bi-pencil"></i> Edit
-                        </a>
-                        <a href="{{ route('services.index') }}" class="btn btn-sm btn-secondary">
-                            <i class="bi bi-arrow-left"></i> Kembali
-                        </a>
-                    </div>
+                    <dl class="row mb-0">
+                        <dt class="col-sm-4 text-muted">Nama</dt>
+                        <dd class="col-sm-8 fw-semibold">{{ $service->name }}</dd>
+
+                        <dt class="col-sm-4 text-muted">Kategori</dt>
+                        <dd class="col-sm-8"><span class="badge bg-primary">Jasa {{ $service->category ?? 'AC' }}</span></dd>
+
+                        <dt class="col-sm-4 text-muted">Harga</dt>
+                        <dd class="col-sm-8 fw-semibold text-success">Rp {{ number_format((float) $service->price, 0, ',', '.') }}</dd>
+
+                        <dt class="col-sm-4 text-muted">Durasi</dt>
+                        <dd class="col-sm-8">{{ $service->duration_minutes }} menit</dd>
+
+                        <dt class="col-sm-4 text-muted">Deskripsi</dt>
+                        <dd class="col-sm-8 mb-0">{{ $service->description ?: '-' }}</dd>
+                    </dl>
                 </div>
             </div>
         </div>
 
-        <div class="col-lg-8">
-            <div class="card">
-                <div class="card-header">
-                    <i class="bi bi-calendar-check"></i> Pemesanan Layanan Ini
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent">
+                    <h2 class="h6 mb-0 fw-bold">Riwayat Pemesanan Layanan Ini</h2>
                 </div>
-                <div class="card-body">
+                <div class="card-body p-0">
                     @if($bookings->isEmpty())
-                        <p class="text-muted mb-0">Tidak ada pemesanan.</p>
+                        <div class="text-center py-4 text-muted small">Belum ada pemesanan untuk layanan ini.</div>
                     @else
                         <div class="table-responsive">
-                            <table class="table table-hover">
+                            <table class="table table-hover align-middle mb-0">
                                 <thead>
                                     <tr>
+                                        <th>ID</th>
                                         <th>Pelanggan</th>
                                         <th>Teknisi</th>
-                                        <th>Tanggal Jadwal</th>
-                                        <th>Harga</th>
+                                        <th>Jadwal</th>
                                         <th>Status</th>
-                                        <th>Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @foreach($bookings as $booking)
                                         <tr>
-                                            <td>{{ $booking->customer->name }}</td>
+                                            <td><a href="{{ route('bookings.show', $booking) }}">#{{ $booking->id }}</a></td>
+                                            <td>{{ $booking->customer?->name ?? '-' }}</td>
                                             <td>{{ $booking->technician?->name ?? '-' }}</td>
-                                            <td>{{ $booking->scheduled_date->format('d/m/Y H:i') }}</td>
-                                            <td>Rp {{ number_format($booking->total_price, 0, ',', '.') }}</td>
-                                            <td>
-                                                <span class="badge @switch($booking->status)
-                                                    @case('pending') pending @break
-                                                    @case('confirmed') confirmed @break
-                                                    @case('in_progress') in_progress @break
-                                                    @case('completed') completed @break
-                                                    @case('cancelled') cancelled @break
-                                                @endswitch">
-                                                    {{ ucfirst(str_replace('_', ' ', $booking->status)) }}
-                                                </span>
-                                            </td>
-                                            <td>
-                                                <a href="{{ route('bookings.show', $booking) }}" class="btn btn-sm btn-outline-primary">
-                                                    <i class="bi bi-eye"></i>
-                                                </a>
-                                            </td>
+                                            <td>{{ $booking->scheduled_date?->format('d/m/Y H:i') ?? '-' }}</td>
+                                            <td><span class="badge {{ $booking->status }}">{{ ucfirst(str_replace('_', ' ', $booking->status)) }}</span></td>
                                         </tr>
                                     @endforeach
                                 </tbody>
                             </table>
                         </div>
-                        <div class="d-flex justify-content-center">
-                            {{ $bookings->links('pagination::bootstrap-5') }}
-                        </div>
+                        <div class="p-3 d-flex justify-content-center">{{ $bookings->links() }}</div>
                     @endif
                 </div>
             </div>
         </div>
     </div>
+</div>
 @endsection

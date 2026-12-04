@@ -231,6 +231,16 @@ class Payment extends Model
      */
     public function getProgressStatus(): array
     {
+        if ($this->isPending() && $this->isMidtrans()) {
+            return [
+                'status' => 'pending_payment',
+                'percentage' => 33,
+                'message' => 'Menunggu pembayaran di Midtrans',
+                'icon' => 'qr-code-scan',
+                'color' => 'warning',
+            ];
+        }
+
         return match($this->status) {
             'pending_approval' => [
                 'status' => 'pending_verification',

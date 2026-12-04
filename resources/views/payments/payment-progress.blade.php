@@ -119,7 +119,8 @@
 
     /* Main Content */
     .status-section {
-        background: white;
+        background: var(--bg-card, white);
+        border: 1px solid var(--border, transparent);
         border-radius: 8px;
         padding: 25px;
         margin-bottom: 20px;
@@ -131,8 +132,8 @@
         font-weight: 600;
         margin-bottom: 20px;
         padding-bottom: 15px;
-        border-bottom: 2px solid #ee4d2d;
-        color: #222;
+        border-bottom: 2px solid var(--blue-500, #ee4d2d);
+        color: var(--text-primary, #222);
     }
 
     .status-info {
@@ -150,14 +151,14 @@
 
     .info-item {
         padding: 15px;
-        background: #f9f9f9;
+        background: var(--bg-elevated, #f9f9f9);
         border-radius: 6px;
-        border-left: 4px solid #ee4d2d;
+        border-left: 4px solid var(--blue-500, #ee4d2d);
     }
 
     .info-label {
         font-size: 12px;
-        color: #999;
+        color: var(--text-muted, #999);
         margin-bottom: 5px;
         font-weight: 600;
         text-transform: uppercase;
@@ -165,7 +166,7 @@
 
     .info-value {
         font-size: 16px;
-        color: #222;
+        color: var(--text-primary, #222);
         font-weight: 600;
     }
 
@@ -298,21 +299,21 @@
     .action-btn {
         flex: 1;
         padding: 12px;
-        border: 1px solid #e0e0e0;
-        background: white;
+        border: 1px solid var(--border, #e0e0e0);
+        background: var(--bg-card, white);
         border-radius: 6px;
         text-decoration: none;
         text-align: center;
         font-weight: 500;
         cursor: pointer;
         transition: all 0.3s ease;
-        color: #222;
+        color: var(--text-primary, #222);
     }
 
     .action-btn:hover {
-        border-color: #ee4d2d;
-        color: #ee4d2d;
-        background: #fff9f7;
+        border-color: var(--blue-500, #ee4d2d);
+        color: var(--blue-400, #ee4d2d);
+        background: var(--bg-elevated, #fff9f7);
     }
 
     .action-btn.primary {

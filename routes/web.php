@@ -38,15 +38,17 @@
  * - Prefix customer routes (/customer) untuk separation
  */
 
+use App\Http\Controllers\AdminTaxRemittanceController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BookingController;
-use App\Http\Controllers\CartController;
-use App\Http\Controllers\CheckoutController;
+use App\Http\Controllers\CaptchaController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\CustomerBookingController;
+use App\Http\Controllers\CustomerChatbotController;
 use App\Http\Controllers\CustomerDashboardController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\InvoiceController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PaymentWebhookController;
 use App\Http\Controllers\ProfileController;
@@ -60,10 +62,9 @@ use App\Http\Controllers\TechnicianDashboardController;
 use App\Http\Controllers\TechnicianBookingController;
 use App\Http\Controllers\TechnicianTaskController;
 use App\Http\Controllers\TechnicianProfileController;
-use App\Http\Controllers\TransactionController;
 use App\Http\Controllers\TechnicianEarningsController;
 use App\Http\Controllers\TechnicianRatingController;
-use App\Http\Controllers\TechnicianNotificationController;
+use App\Http\Controllers\TechnicianTaxRemittanceController;
 use Illuminate\Support\Facades\Route;
 
 // ============================================
@@ -105,6 +106,9 @@ Route::get('/test-payment-click', function () {
  * - Register (self-service customer)
  * - OAuth login (Google, Facebook, GitHub)
  */
+// Local SVG CAPTCHA image endpoint (refreshable, no-cache)
+Route::get('/captcha/image', [CaptchaController::class, 'image'])->name('captcha.image');
+
 Route::middleware('guest')->group(function () {
     // Traditional authentication
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -160,10 +164,16 @@ Route::get('/technicians/top-rated', [RatingController::class, 'getTopRatedTechn
  * - Edit profile data
  */
 Route::middleware('auth')->group(function () {
+    Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])
+        ->name('notifications.readAll');
+
     Route::get('/profile/edit-email', [ProfileController::class, 'editEmail'])->name('profile.editEmail');
     Route::put('/profile/update-email', [ProfileController::class, 'updateEmail'])->name('profile.updateEmail');
     Route::get('/profile/edit-password', [ProfileController::class, 'editPassword'])->name('profile.editPassword');
     Route::put('/profile/update-password', [ProfileController::class, 'updatePassword'])->name('profile.updatePassword');
+    Route::get('/profile/forgot-password', [ProfileController::class, 'showForgotPassword'])->name('profile.forgotPassword');
+    Route::post('/profile/forgot-password/verify-captcha', [ProfileController::class, 'verifyForgotPasswordCaptcha'])->name('profile.forgotPassword.verifyCaptcha');
+    Route::put('/profile/forgot-password/reset', [ProfileController::class, 'resetForgotPassword'])->name('profile.forgotPassword.reset');
     Route::get('/profile/edit', [ProfileController::class, 'editProfile'])->name('profile.editProfile');
     Route::put('/profile/update', [ProfileController::class, 'updateProfile'])->name('profile.updateProfile');
 });
@@ -224,6 +234,11 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::post('/payments/{payment}/approve', [PaymentController::class, 'approvePayment'])->name('payments.approve');
     Route::post('/payments/{payment}/reject', [PaymentController::class, 'rejectPayment'])->name('payments.reject');
 
+    // ===== TAX REMITTANCES (SETORAN PPN CASH DARI TEKNISI) =====
+    Route::get('/tax-remittances', [AdminTaxRemittanceController::class, 'index'])->name('admin.tax-remittances.index');
+    Route::post('/tax-remittances/{remittance}/verify', [AdminTaxRemittanceController::class, 'verify'])->name('admin.tax-remittances.verify');
+    Route::post('/tax-remittances/{remittance}/reject', [AdminTaxRemittanceController::class, 'reject'])->name('admin.tax-remittances.reject');
+
     // ===== SLIDER/CAROUSEL MANAGEMENT =====
     // CRUD operations untuk dashboard slider images
     Route::resource('sliders', SliderController::class);
@@ -265,13 +280,6 @@ Route::middleware(['auth', 'admin'])->group(function () {
 Route::middleware(['auth', 'technician'])->prefix('technician')->name('technician.')->group(function () {
     // ===== DASHBOARD =====
     Route::get('/dashboard', [TechnicianDashboardController::class, 'index'])->name('dashboard');
-
-    // ===== NOTIFICATIONS =====
-    Route::get('/notifications', [TechnicianNotificationController::class, 'index'])->name('notifications.index');
-    Route::put('/notifications/mark-all-read', [TechnicianNotificationController::class, 'markAllAsRead'])->name('notifications.markAllRead');
-    Route::delete('/notifications/clear-read', [TechnicianNotificationController::class, 'clearRead'])->name('notifications.clearRead');
-    Route::put('/notifications/{id}/read', [TechnicianNotificationController::class, 'markAsRead'])->name('notifications.read');
-    Route::delete('/notifications/{id}', [TechnicianNotificationController::class, 'destroy'])->name('notifications.destroy');
     
     // ===== BOOKINGS MANAGEMENT =====
     // Pesanan yang ditugaskan ke technician ini
@@ -298,6 +306,10 @@ Route::middleware(['auth', 'technician'])->prefix('technician')->name('technicia
     Route::get('/earnings', [TechnicianEarningsController::class, 'index'])->name('earnings.index');
     Route::get('/earnings/details', [TechnicianEarningsController::class, 'details'])->name('earnings.details');
     Route::get('/earnings/export', [TechnicianEarningsController::class, 'export'])->name('earnings.export');
+
+    // ===== SETORAN PPN CASH KE ADMIN =====
+    Route::get('/tax-remittances', [TechnicianTaxRemittanceController::class, 'index'])->name('tax-remittances.index');
+    Route::post('/tax-remittances/{remittance}/submit', [TechnicianTaxRemittanceController::class, 'submit'])->name('tax-remittances.submit');
     
     // ===== RATINGS & REVIEWS =====
     Route::get('/ratings', [TechnicianRatingController::class, 'index'])->name('ratings.index');
@@ -364,56 +376,13 @@ Route::middleware(['auth', 'customer'])->prefix('customer')->name('customer.')->
     Route::post('/bookings/{booking}/ratings', [RatingController::class, 'store'])->name('ratings.store');
     Route::put('/ratings/{rating}', [RatingController::class, 'update'])->name('ratings.update');
     Route::delete('/ratings/{rating}', [RatingController::class, 'destroy'])->name('ratings.destroy');
+
+    // Customer Chatbot Assistant
+    Route::post('/chatbot/message', [CustomerChatbotController::class, 'message'])->name('chatbot.message');
 });
 
 // ============================================
-// 6. E-COMMERCE PAYMENT ROUTES (Shopping Cart & Checkout)
-// ============================================
-
-/**
- * E-Commerce Payment Routes
- * 
- * Middleware: auth (untuk authenticated customers)
- * Prefix: /ecommerce (untuk separation)
- * 
- * Fitur:
- * - Shopping cart management
- * - Checkout process
- * - Transaction management
- * - Payment integration (Midtrans)
- */
-Route::middleware(['auth'])->prefix('ecommerce')->name('ecommerce.')->group(function () {
-    // ===== SHOPPING CART =====
-    Route::get('/cart', [\App\Http\Controllers\CartController::class, 'index'])->name('cart.index');
-    Route::post('/cart/add', [\App\Http\Controllers\CartController::class, 'add'])->name('cart.add');
-    Route::post('/cart/update/{item}', [\App\Http\Controllers\CartController::class, 'update'])->name('cart.update');
-    Route::post('/cart/remove/{item}', [\App\Http\Controllers\CartController::class, 'remove'])->name('cart.remove');
-    Route::post('/cart/apply-promo', [\App\Http\Controllers\CartController::class, 'applyPromo'])->name('cart.apply-promo');
-    Route::post('/cart/clear', [\App\Http\Controllers\CartController::class, 'clear'])->name('cart.clear');
-    Route::get('/cart/summary', [\App\Http\Controllers\CartController::class, 'summary'])->name('cart.summary');
-    
-    // ===== CHECKOUT =====
-    Route::get('/checkout', [\App\Http\Controllers\CheckoutController::class, 'show'])->name('checkout.show');
-    Route::post('/checkout/process', [\App\Http\Controllers\CheckoutController::class, 'process'])->name('checkout.process');
-    Route::get('/checkout/success/{transaction}', [\App\Http\Controllers\CheckoutController::class, 'success'])->name('checkout.success');
-    Route::get('/checkout/failed/{transaction}', [\App\Http\Controllers\CheckoutController::class, 'failed'])->name('checkout.failed');
-    
-    // ===== TRANSACTIONS =====
-    Route::get('/transactions', [\App\Http\Controllers\TransactionController::class, 'index'])->name('transactions.index');
-    Route::get('/transactions/{transaction}', [\App\Http\Controllers\TransactionController::class, 'show'])->name('transactions.show');
-    Route::post('/transactions/{transaction}/pay', [\App\Http\Controllers\TransactionController::class, 'pay'])->name('transactions.pay');
-    Route::get('/transactions/{transaction}/payment-status', [\App\Http\Controllers\TransactionController::class, 'checkStatus'])->name('transactions.check-status');
-    Route::post('/transactions/{transaction}/cancel', [\App\Http\Controllers\TransactionController::class, 'cancel'])->name('transactions.cancel');
-    
-    // ===== PAYMENT GATEWAY INTEGRATION =====
-    Route::get('/payment/checkout/{transaction}', [\App\Http\Controllers\PaymentController::class, 'checkout'])->name('payment.checkout');
-    Route::get('/payment/finish', [\App\Http\Controllers\PaymentController::class, 'finish'])->name('payment.finish');
-    Route::get('/payment/error', [\App\Http\Controllers\PaymentController::class, 'error'])->name('payment.error');
-    Route::get('/payment/pending', [\App\Http\Controllers\PaymentController::class, 'pending'])->name('payment.pending');
-});
-
-// ============================================
-// 7. WEBHOOK ROUTES (External Payment Gateway)
+// 6. WEBHOOK ROUTES (External Payment Gateway)
 // ============================================
 
 /**
@@ -424,10 +393,8 @@ Route::middleware(['auth'])->prefix('ecommerce')->name('ecommerce.')->group(func
  * Signature verification dilakukan di controller
  * 
  * Endpoint:
- * - POST /payment/callback - Midtrans payment notification
- * - POST /webhooks/midtrans - Midtrans payment notification (legacy)
+ * - POST /webhooks/midtrans - Midtrans payment notification
  */
-Route::post('/payment/callback', [\App\Http\Controllers\PaymentController::class, 'callback'])->name('payment.callback');
 Route::post('/webhooks/midtrans', [PaymentWebhookController::class, 'midtransNotification'])->name('webhook.midtrans');
 
 // Payment status check API (untuk customer check payment progress)

@@ -4,8 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Models\Technician;
+use App\Services\AccountRegistrationNotifier;
+use App\Services\CaptchaService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 
@@ -28,6 +31,34 @@ use Illuminate\Validation\Rule;
  */
 class AuthController extends Controller
 {
+    public function __construct(private readonly CaptchaService $captchaService)
+    {
+    }
+
+    /**
+     * Validation rule & custom message for local session CAPTCHA.
+     */
+    private function captchaValidationRules(): array
+    {
+        return [
+            'captcha' => [
+                'required',
+                'string',
+                function (string $attribute, mixed $value, \Closure $fail) {
+                    if (!$this->captchaService->verify((string) $value)) {
+                        $fail('Kode CAPTCHA tidak sesuai atau sudah kedaluwarsa.');
+                    }
+                },
+            ],
+        ];
+    }
+
+    private function captchaValidationMessages(): array
+    {
+        return [
+            'captcha.required' => 'Kode CAPTCHA wajib diisi.',
+        ];
+    }
     /**
      * Show login form
      * 
@@ -70,26 +101,28 @@ class AuthController extends Controller
     public function login(Request $request)
     {
         // Validasi input
-        $validated = $request->validate([
+        $validated = $request->validate(array_merge([
             'email' => 'required|email',
             'password' => 'required|min:6',
-        ]);
+        ], $this->captchaValidationRules()), $this->captchaValidationMessages());
 
-        // Attempt login menggunakan email dan password
-        if (Auth::attempt($validated)) {
-            // Regenerate session untuk security (prevent session fixation)
+        $user = User::where('email', strtolower(trim($validated['email'])))->first();
+
+        if ($user && $user->verifyPassword($validated['password'])) {
+            Auth::login($user);
             $request->session()->regenerate();
-            
-            // Redirect ke dashboard sesuai role user
-            $user = Auth::user();
+
             if ($user->role === 'admin') {
                 return redirect()->route('dashboard')->with('success', 'Selamat datang Admin!');
-            } else {
-                return redirect()->route('customer.dashboard')->with('success', 'Selamat datang!');
             }
+
+            if ($user->role === 'technician') {
+                return redirect()->route('technician.dashboard')->with('success', 'Selamat datang, Teknisi!');
+            }
+
+            return redirect()->route('customer.dashboard')->with('success', 'Selamat datang!');
         }
 
-        // Login gagal - return ke form dengan error
         return back()->withErrors([
             'email' => 'Email atau password salah.',
         ])->onlyInput('email');
@@ -111,32 +144,27 @@ class AuthController extends Controller
     public function loginTechnician(Request $request)
     {
         // Validasi input
-        $validated = $request->validate([
+        $validated = $request->validate(array_merge([
             'email' => 'required|email',
             'password' => 'required|min:6',
-        ]);
+        ], $this->captchaValidationRules()), $this->captchaValidationMessages());
 
-        // Attempt login menggunakan email dan password
-        if (Auth::attempt($validated)) {
-            $user = Auth::user();
-            
-            // Validasi bahwa user adalah technician
+        $user = User::where('email', strtolower(trim($validated['email'])))->first();
+
+        if ($user && $user->verifyPassword($validated['password'])) {
             if ($user->role !== 'technician') {
-                // Logout jika role bukan technician
                 Auth::logout();
                 return back()->withErrors([
                     'email' => 'Akun ini bukan akun teknisi. Silakan gunakan login reguler.',
                 ])->onlyInput('email');
             }
-            
-            // Regenerate session untuk security
+
+            Auth::login($user);
             $request->session()->regenerate();
-            
-            // Redirect ke technician dashboard
+
             return redirect()->route('technician.dashboard')->with('success', 'Selamat datang, Teknisi!');
         }
 
-        // Login gagal - return ke form dengan error
         return back()->withErrors([
             'email' => 'Email atau password salah.',
         ])->onlyInput('email');
@@ -178,13 +206,13 @@ class AuthController extends Controller
     public function register(Request $request)
     {
         // Validasi input registrasi
-        $validated = $request->validate([
+        $validated = $request->validate(array_merge([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users', // Email harus unique
             'password' => 'required|min:8|confirmed', // Harus confirm password
             'phone' => 'required|string|max:20',
             'address' => 'required|string',
-        ]);
+        ], $this->captchaValidationRules()), $this->captchaValidationMessages());
 
         // Step 1: Create user account
         $user = User::create([
@@ -203,6 +231,8 @@ class AuthController extends Controller
             'address' => $validated['address'],
         ]);
 
+        (new AccountRegistrationNotifier())->notify($user);
+
         // Step 3: Auto-login user yang baru registrasi
         Auth::login($user);
 
@@ -216,32 +246,37 @@ class AuthController extends Controller
      */
     public function registerProvider(Request $request)
     {
-        $validated = $request->validate([
+        $validated = $request->validate(array_merge([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users',
             'password' => 'required|min:8|confirmed',
             'phone' => 'required|string|max:20',
             'address' => 'required|string',
-            'specialization' => 'nullable|string|max:255',
-        ]);
+            'specialization' => ['required', Rule::in(['AC', 'Gadget'])],
+        ], $this->captchaValidationRules()), $this->captchaValidationMessages());
 
-        // Create user with role technician
-        $user = User::create([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'password' => Hash::make($validated['password']),
-            'role' => 'technician',
-        ]);
+        $user = DB::transaction(function () use ($validated) {
+            $user = User::create([
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+                'password' => Hash::make($validated['password']),
+                'role' => 'technician',
+            ]);
 
-        // Create technician profile
-        Technician::create([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'phone' => $validated['phone'],
-            'address' => $validated['address'],
-            'specialization' => $validated['specialization'] ?? null,
-            'status' => 'available',
-        ]);
+            Technician::create([
+                'user_id' => $user->id,
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+                'phone' => $validated['phone'],
+                'address' => $validated['address'],
+                'specialization' => $validated['specialization'],
+                'status' => 'available',
+            ]);
+
+            return $user;
+        });
+
+        (new AccountRegistrationNotifier())->notify($user);
 
         // Option: auto-login the new provider and redirect to home
         Auth::login($user);

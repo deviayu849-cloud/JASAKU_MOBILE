@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Booking;
 use App\Models\Invoice;
 use App\Models\Technician;
+use App\Services\FinancialSummaryService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -69,7 +70,9 @@ class TechnicianEarningsController extends Controller
             ->orderBy('updated_at', 'desc')
             ->paginate(10);
 
-        return view('technician.earnings.index', compact('stats', 'recentBookings'));
+        $earningsPeriods = (new FinancialSummaryService())->technicianEarnings($technician->id);
+
+        return view('technician.earnings.index', compact('stats', 'recentBookings', 'earningsPeriods'));
     }
 
     /**
@@ -96,9 +99,11 @@ class TechnicianEarningsController extends Controller
             'total_completed' => Booking::where('technician_id', $technician->id)
                 ->where('status', 'completed')
                 ->count(),
-            'total_earnings' => $bookings->sum(function ($booking) {
-                return $booking->invoice?->total ?? 0;
-            }),
+            'total_earnings' => Invoice::whereIn('booking_id',
+                Booking::where('technician_id', $technician->id)
+                    ->where('status', 'completed')
+                    ->select('id')
+            )->sum('total'),
             'by_service' => $this->earningsByService($technician),
             'by_month' => $this->earningsByMonth($technician),
         ];

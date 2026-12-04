@@ -307,6 +307,30 @@
                             </div>
                         </div>
 
+                        <!-- QRIS Details -->
+                        <div id="qrisDetails" class="card mb-4" style="display: none; border-left: 4px solid #d9232d;">
+                            <div class="card-header" style="background: #fff5f5;">
+                                <h6 class="mb-0"><i class="bi bi-qr-code-scan"></i> <strong>Pembayaran QRIS</strong></h6>
+                            </div>
+                            <div class="card-body text-center">
+                                @if($midtransQrisReady)
+                                    <p class="small mb-0">Anda akan diarahkan ke Midtrans untuk membuat QRIS sesuai nominal pembayaran yang dipilih. Pembayaran akan terverifikasi otomatis.</p>
+                                @else
+                                    <p class="small text-muted mb-3">
+                                        Scan kode QRIS di bawah menggunakan e-wallet atau mobile banking Anda, masukkan nominal <strong>Rp {{ number_format($invoice->total, 0, ',', '.') }}</strong>, lalu unggah screenshot bukti pembayaran di kolom bawah.
+                                    </p>
+                                    <div class="d-inline-block p-3 bg-white border rounded mb-3">
+                                        <img src="{{ $qrisImageUrl }}" alt="QRIS JASAKU" style="max-width: 240px; width: 100%; height: auto; border-radius: 8px; display: block;">
+                                    </div>
+                                    <div>
+                                        <a href="{{ $qrisImageUrl }}" download="QRIS-JASAKU" class="btn btn-sm btn-outline-danger">
+                                            <i class="bi bi-download"></i> Unduh Gambar QRIS
+                                        </a>
+                                    </div>
+                                @endif
+                            </div>
+                        </div>
+
                         <!-- Reference Number -->
                         <div class="mb-3" id="referenceField" style="display: none;">
                             <label for="reference_number" class="form-label">Nomor Referensi <span class="text-danger">*</span></label>
@@ -454,6 +478,8 @@
     </div>
 
     <script>
+        const midtransQrisReady = @json($midtransQrisReady);
+
         function validatePaymentForm(event) {
             try {
                 const method = document.getElementById('payment_method_input').value;
@@ -471,9 +497,8 @@
                     return false;
                 }
 
-                // For gateway methods (e-wallet, credit_card), no manual validation needed
-                if (['e_wallet', 'credit_card'].includes(method)) {
-                    // Gateway methods don't require proof or reference - handled by Midtrans
+                // Gateway methods handle payment and proof verification remotely only when Midtrans is configured.
+                if (midtransQrisReady && ['e_wallet', 'credit_card', 'qris'].includes(method)) {
                     return true;
                 }
 
@@ -532,7 +557,7 @@
                 const referenceHint = document.getElementById('referenceHint');
                 
                 // Hide all detail sections
-                const detailSections = ['bankTransferDetails', 'ewalletDetails', 'creditcardDetails', 'cashDetails'];
+                const detailSections = ['bankTransferDetails', 'ewalletDetails', 'creditcardDetails', 'cashDetails', 'qrisDetails'];
                 detailSections.forEach(sectionId => {
                     const section = document.getElementById(sectionId);
                     if (section) section.style.display = 'none';
@@ -543,11 +568,26 @@
                     if (proofField) proofField.style.display = 'none';
                     if (proofInput) proofInput.removeAttribute('required');
                 } else if (method === 'cash') {
+                    // Tunai ke teknisi: cukup unggah bukti foto pembayaran, langsung lunas tanpa konfirmasi admin
                     if (referenceField) referenceField.style.display = 'none';
                     if (proofField) proofField.style.display = 'block';
                     if (proofInput) proofInput.setAttribute('required', 'required');
                     const cashDetails = document.getElementById('cashDetails');
                     if (cashDetails) cashDetails.style.display = 'block';
+                } else if (method === 'qris') {
+                    if (midtransQrisReady) {
+                        // QRIS otomatis via Midtrans; tidak perlu unggah bukti manual.
+                        if (referenceField) referenceField.style.display = 'none';
+                        if (proofField) proofField.style.display = 'none';
+                        if (proofInput) proofInput.removeAttribute('required');
+                    } else {
+                        // QRIS statis/manual; unggah bukti bayar untuk verifikasi admin.
+                        if (referenceField) referenceField.style.display = 'none';
+                        if (proofField) proofField.style.display = 'block';
+                        if (proofInput) proofInput.setAttribute('required', 'required');
+                    }
+                    const qrisDetails = document.getElementById('qrisDetails');
+                    if (qrisDetails) qrisDetails.style.display = 'block';
                 } else if (method === 'bank_transfer') {
                     if (referenceField) referenceField.style.display = 'block';
                     if (proofField) proofField.style.display = 'block';
@@ -669,22 +709,6 @@
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body px-3">
-                    <!-- Bank Transfer Section -->
-                    <div class="mb-4">
-                        <h6 style="color: #0066cc; margin-bottom: 15px;">
-                            <i class="bi bi-bank"></i> <strong>Transfer Bank</strong>
-                        </h6>
-                        <div class="d-grid gap-2">
-                            <button type="button" class="btn btn-outline-primary text-start" 
-                                    onclick="selectPaymentMethod('bank_transfer', 'Bank Transfer')">
-                                <i class="bi bi-bank" style="color: #0066cc;"></i> <strong>Bank Transfer</strong>
-                                <br><small class="text-muted">BCA, Mandiri, BNI, Permata</small>
-                            </button>
-                        </div>
-                    </div>
-
-                    <hr>
-
                     <!-- E-Wallet Section -->
                     <div class="mb-4">
                         <h6 style="color: #00cc66; margin-bottom: 15px;">
@@ -717,6 +741,24 @@
 
                     <hr>
 
+                    <!-- QRIS Section -->
+                    <div class="mb-4">
+                        <h6 style="color: #d9232d; margin-bottom: 15px;">
+                            <i class="bi bi-qr-code-scan"></i> <strong>QRIS</strong>
+                        </h6>
+                        <div class="d-grid gap-2">
+                            <button type="button" class="btn btn-outline-danger text-start"
+                                    onclick="selectPaymentMethod('qris', 'QRIS')">
+                                <i class="bi bi-qr-code-scan"></i> <strong>QRIS</strong>
+                                <br><small class="text-muted">
+                                    {{ $midtransQrisReady ? 'QR dinamis, otomatis terverifikasi' : 'Scan QRIS & upload bukti bayar' }}
+                                </small>
+                            </button>
+                        </div>
+                    </div>
+
+                    <hr>
+
                     <!-- Cash Section -->
                     <div class="mb-2">
                         <h6 style="color: #28a745; margin-bottom: 15px;">
@@ -724,9 +766,9 @@
                         </h6>
                         <div class="d-grid gap-2">
                             <button type="button" class="btn btn-outline-success text-start"
-                                    onclick="selectPaymentMethod('cash', 'Tunai (Bayar saat service)')">
-                                <i class="bi bi-cash-coin"></i> <strong>Tunai</strong>
-                                <br><small class="text-muted">Bayar langsung saat technician datang</small>
+                                    onclick="selectPaymentMethod('cash', 'Tunai ke Teknisi')">
+                                <i class="bi bi-cash-coin"></i> <strong>Tunai ke Teknisi</strong>
+                                <br><small class="text-muted">Bayar langsung ke teknisi saat layanan dilakukan</small>
                             </button>
                         </div>
                     </div>

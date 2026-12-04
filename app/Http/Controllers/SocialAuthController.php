@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Customer;
 use App\Models\User;
+use App\Services\AccountRegistrationNotifier;
 use Illuminate\Support\Facades\Auth;
 use Laravel\Socialite\Facades\Socialite;
 
@@ -213,6 +214,8 @@ class SocialAuthController extends Controller
                 'phone' => '', // User bisa update di profile nanti
                 'address' => '',
             ]);
+
+            (new AccountRegistrationNotifier())->notify($user);
         }
 
         // Login user ke sistem

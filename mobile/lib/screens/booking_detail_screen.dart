@@ -17,11 +17,18 @@ class BookingDetailScreen extends StatefulWidget {
 class _BookingDetailScreenState extends State<BookingDetailScreen> {
   late Booking _booking;
   bool _isUpdating = false;
+  final _completionNotesCtrl = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     _booking = widget.booking;
+  }
+
+  @override
+  void dispose() {
+    _completionNotesCtrl.dispose();
+    super.dispose();
   }
 
   /// Dialog konfirmasi pembatalan dengan kolom alasan
@@ -106,6 +113,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     required String content,
     required String targetStatus,
     required String successMessage,
+    String? notes,
   }) async {
     final confirm = await showDialog<bool>(
       context: context,
@@ -130,7 +138,11 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     setState(() => _isUpdating = true);
 
     try {
-      await ApiService.updateBookingStatus(_booking.id, targetStatus);
+      await ApiService.updateBookingStatus(
+        _booking.id,
+        targetStatus,
+        notes: (notes != null && notes.trim().isNotEmpty) ? notes.trim() : null,
+      );
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -159,279 +171,520 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
   Widget build(BuildContext context) {
     final customer = _booking.customer ?? {};
     final service = _booking.service;
+    final customerName = customer['name']?.toString() ?? '-';
+    final customerEmail = customer['email']?.toString() ?? '-';
+    final customerPhone = customer['phone']?.toString() ?? '-';
+    final location = _booking.serviceLocation.isNotEmpty
+        ? _booking.serviceLocation
+        : (customer['address']?.toString() ?? '-');
 
     final statusLower = _booking.status.toLowerCase().trim();
     final isPending = statusLower == 'pending' || statusLower == 'menunggu';
-    final isConfirmed = statusLower == 'confirmed' || statusLower == 'dikonfirmasi';
-    final isInProgress = statusLower == 'in_progress' || statusLower == 'sedang dikerjakan';
+    final isConfirmed =
+        statusLower == 'confirmed' || statusLower == 'dikonfirmasi';
+    final isInProgress =
+        statusLower == 'in_progress' || statusLower == 'sedang dikerjakan';
     final isCompleted = statusLower == 'completed' || statusLower == 'selesai';
+    final invoice = _booking.invoice;
+    final invoiceNumber = invoice?['invoice_number']?.toString() ?? '-';
+    final invoiceTotal =
+        double.tryParse('${invoice?['total'] ?? ''}') ?? (service?.price ?? 0);
+    final invoiceStatus =
+        (invoice?['status']?.toString() ?? 'issued').toLowerCase();
+    final isInvoicePaid = invoiceStatus == 'paid';
+
+    Widget infoRow(String label, String value) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 120,
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondaryOf(context),
+                ),
+              ),
+            ),
+            Expanded(
+              child: Text(
+                value,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  color: AppColors.textPrimaryOf(context),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.bg(context),
       appBar: AppBar(
-        title: Text('Detail Tugas #${_booking.id}'),
+        titleSpacing: 0,
+        title: const JasakuBrandLogo(),
+        actions: const [ThemeToggleButton(), SizedBox(width: 8)],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // 1. INFORMASI TUGAS
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Row(
-                    children: [
-                      Icon(Icons.info_outline, size: 18, color: AppColors.primary),
-                      SizedBox(width: 8),
-                      Text(
-                        'Informasi Tugas',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                      ),
-                    ],
+          // 1. HEADER: Detail Pesanan #ID
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: AppColors.primary.withValues(alpha: 0.25),
                   ),
-                  const Divider(height: 20),
-                  Row(
-                    children: [
-                      Expanded(child: _detailItem('ID Tugas', '#${_booking.id}')),
-                      Expanded(child: _detailItem('Tanggal Jadwal', _booking.scheduledDate != null ? formatDate(_booking.scheduledDate!) : '-')),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(child: _detailItem('Layanan', service?.name ?? '-')),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('Status', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                            const SizedBox(height: 4),
-                            AppStatusBadge(status: _booking.status),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  _detailItem('Harga', formatRupiah(service?.price ?? 0)),
-                ],
+                ),
+                child: const Icon(
+                  Icons.assignment_turned_in_outlined,
+                  color: AppColors.blue400,
+                  size: 20,
+                ),
               ),
-            ),
-          ),
-          const SizedBox(height: 12),
-
-          // 2. DATA PELANGGAN
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Row(
-                    children: [
-                      Icon(Icons.person_outline, size: 18, color: AppColors.primary),
-                      SizedBox(width: 8),
-                      Text(
-                        'Data Pelanggan',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Detail Pesanan #${_booking.id}',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.4,
+                        color: AppColors.textPrimaryOf(context),
                       ),
-                    ],
-                  ),
-                  const Divider(height: 20),
-                  Row(
-                    children: [
-                      Expanded(child: _detailItem('Nama', customer['name']?.toString() ?? '-')),
-                      Expanded(child: _detailItem('Telepon', customer['phone']?.toString() ?? '-')),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(child: _detailItem('Email', customer['email']?.toString() ?? '-')),
-                      Expanded(child: _detailItem('Alamat', _booking.serviceLocation.isNotEmpty ? _booking.serviceLocation : (customer['address']?.toString() ?? '-'))),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-
-          // 3. TIMELINE
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Row(
-                    children: [
-                      Icon(Icons.access_time_rounded, size: 18, color: AppColors.primary),
-                      SizedBox(width: 8),
-                      Text(
-                        'Timeline',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                    ),
+                    Text(
+                      'Informasi pesanan dan layanan pelanggan.',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.textSecondaryOf(context),
                       ),
-                    ],
-                  ),
-                  const Divider(height: 20),
-                  _timelineItem(
-                    title: 'Dibuat',
-                    isDone: true,
-                    dotColor: Colors.green,
-                  ),
-                  _timelineItem(
-                    title: 'Dikonfirmasi',
-                    isDone: isConfirmed || isInProgress || isCompleted,
-                    dotColor: Colors.lightBlue,
-                  ),
-                  _timelineItem(
-                    title: 'Sedang Dikerjakan',
-                    isDone: isInProgress || isCompleted,
-                    dotColor: Colors.amber,
-                  ),
-                  _timelineItem(
-                    title: 'Selesai',
-                    isDone: isCompleted,
-                    dotColor: Colors.green,
-                    isLast: true,
-                  ),
-                ],
+                    ),
+                  ],
+                ),
               ),
-            ),
+            ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
 
-          // 4. INFORMASI CEPAT
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Row(
-                    children: [
-                      Icon(Icons.flash_on_outlined, size: 18, color: AppColors.primary),
-                      SizedBox(width: 8),
-                      Text(
-                        'Informasi Cepat',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                      ),
-                    ],
-                  ),
-                  const Divider(height: 20),
-                  Row(
-                    children: [
-                      Expanded(child: _detailItem('Estimasi Durasi', '2 Jam')),
-                      Expanded(child: _detailItem('Prioritas', 'Normal')),
-                    ],
-                  ),
-                ],
-              ),
+          // 2. CARD INFORMASI LAYANAN
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.cardOf(context),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.borderOf(context)),
             ),
-          ),
-          const SizedBox(height: 24),
-
-          // 5. TOMBOL AKSI
-          if (_isUpdating)
-            const Center(child: CircularProgressIndicator())
-          else
-            Column(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.arrow_back, size: 16),
-                        label: const Text('Kembali'),
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Text(
+                        'Informasi Layanan',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimaryOf(context),
                         ),
                       ),
                     ),
-                    if (isPending) ...[
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: () => _showStatusConfirmDialog(
-                            title: 'Konfirmasi Tugas',
-                            content: 'Apakah Anda ingin menerima tugas ini?',
-                            targetStatus: 'confirmed',
-                            successMessage: 'Tugas berhasil dikonfirmasi!',
-                          ),
-                          icon: const Icon(Icons.check_circle_outline, size: 16),
-                          label: const Text('Terima Tugas'),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: Colors.green,
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                          ),
-                        ),
-                      ),
-                    ],
-                    if (isConfirmed) ...[
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: () => _showStatusConfirmDialog(
-                            title: 'Mulai Pengerjaan',
-                            content: 'Apakah Anda ingin mulai mengerjakan tugas ini?',
-                            targetStatus: 'in_progress',
-                            successMessage: 'Status: Sedang dikerjakan.',
-                          ),
-                          icon: const Icon(Icons.play_arrow, size: 16),
-                          label: const Text('Mulai'),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: Colors.orange,
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                          ),
-                        ),
-                      ),
-                    ],
-                    if (isInProgress) ...[
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: () => _showStatusConfirmDialog(
-                            title: 'Selesaikan Tugas',
-                            content: 'Apakah pengerjaan servis ini sudah selesai?',
-                            targetStatus: 'completed',
-                            successMessage: 'Tugas berhasil diselesaikan!',
-                          ),
-                          icon: const Icon(Icons.check, size: 16),
-                          label: const Text('Selesai'),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: AppColors.success,
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                          ),
-                        ),
-                      ),
-                    ],
+                    AppStatusBadge(status: _booking.status),
                   ],
                 ),
-                // Tombol Batalkan — tampil hanya jika status pending atau confirmed
-                if (isPending || isConfirmed) ...[
-                  const SizedBox(height: 10),
+                const SizedBox(height: 12),
+                Divider(height: 1, color: AppColors.borderOf(context)),
+                const SizedBox(height: 8),
+                infoRow('Layanan', service?.name ?? '-'),
+                infoRow(
+                  'Jadwal',
+                  _booking.scheduledDate != null
+                      ? formatDate(_booking.scheduledDate!)
+                      : '-',
+                ),
+                infoRow('Harga', formatRupiah(service?.price ?? 0)),
+                infoRow('Alamat layanan', location),
+                infoRow(
+                  'Catatan pelanggan',
+                  _booking.notes.isNotEmpty ? _booking.notes : '-',
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // 3. CARD PELANGGAN
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.cardOf(context),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.borderOf(context)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Pelanggan',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimaryOf(context),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Divider(height: 1, color: AppColors.borderOf(context)),
+                const SizedBox(height: 12),
+                Text(
+                  customerName,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimaryOf(context),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  customerEmail,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textSecondaryOf(context),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  customerPhone,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    color: AppColors.textPrimaryOf(context),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // 4. CARD AKSI PENGERJAAN (persis Web untuk Completed, In Progress, Cancelled, Pending/Confirmed)
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.cardOf(context),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.borderOf(context)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.bolt_rounded,
+                        color: AppColors.blue400, size: 20),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Aksi Pengerjaan',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimaryOf(context),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Divider(height: 1, color: AppColors.borderOf(context)),
+                const SizedBox(height: 14),
+                if (_isUpdating)
+                  const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(12),
+                      child: CircularProgressIndicator(),
+                    ),
+                  )
+                else ...[
+                  if (isCompleted) ...[
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: AppColors.success.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: AppColors.success.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Row(
+                            children: [
+                              Icon(Icons.check_circle_rounded,
+                                  size: 18, color: AppColors.success),
+                              SizedBox(width: 8),
+                              Text(
+                                'Pekerjaan Selesai!',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.success,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Divider(
+                            height: 1,
+                            color: AppColors.success.withValues(alpha: 0.25),
+                          ),
+                          const SizedBox(height: 10),
+                          RichText(
+                            text: TextSpan(
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppColors.success,
+                                height: 1.5,
+                              ),
+                              children: [
+                                const TextSpan(text: 'Invoice: '),
+                                TextSpan(
+                                  text: invoiceNumber,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w700),
+                                ),
+                                const TextSpan(text: '\nTotal Tagihan: '),
+                                TextSpan(
+                                  text: formatRupiah(invoiceTotal),
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w700),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          const Text(
+                            'Status Bayar:',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: AppColors.success,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: (isInvoicePaid
+                                      ? AppColors.success
+                                      : const Color(0xFFF59E0B))
+                                  .withValues(alpha: 0.18),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: (isInvoicePaid
+                                        ? AppColors.success
+                                        : const Color(0xFFF59E0B))
+                                    .withValues(alpha: 0.45),
+                              ),
+                            ),
+                            child: Text(
+                              isInvoicePaid
+                                  ? 'Sudah Dibayar (Lunas)'
+                                  : 'Menunggu Pembayaran Pelanggan',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: isInvoicePaid
+                                    ? AppColors.success
+                                    : const Color(0xFFF59E0B),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                  if (isInProgress) ...[
+                    Text(
+                      'Pekerjaan sedang berlangsung. Klik Selesai Pengerjaan jika sudah beres — invoice akan otomatis dikirim ke pelanggan untuk pembayaran.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        height: 1.45,
+                        color: AppColors.textSecondaryOf(context),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'CATATAN PENYELESAIAN (OPSIONAL)',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.7,
+                        color: AppColors.textSecondaryOf(context),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _completionNotesCtrl,
+                      maxLines: 3,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        color: AppColors.textPrimaryOf(context),
+                      ),
+                      decoration: InputDecoration(
+                        hintText:
+                            'Contoh: Layar sudah diganti dan dites normal...',
+                        hintStyle: TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textMutedOf(context),
+                        ),
+                        filled: true,
+                        fillColor: AppColors.surfaceOf(context),
+                        contentPadding: const EdgeInsets.all(12),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide:
+                              BorderSide(color: AppColors.borderOf(context)),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide:
+                              BorderSide(color: AppColors.borderOf(context)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: () => _showStatusConfirmDialog(
+                          title: 'Selesai Pengerjaan',
+                          content:
+                              'Apakah pengerjaan servis ini sudah selesai?',
+                          targetStatus: 'completed',
+                          successMessage:
+                              'Pekerjaan selesai! Invoice telah dikirim ke pelanggan.',
+                          notes: _completionNotesCtrl.text,
+                        ),
+                        icon: const Icon(Icons.check_circle_outline_rounded,
+                            size: 17),
+                        label: const Text(
+                          'Selesai Pengerjaan',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.success,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(0, 44),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  if (isPending) ...[
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: () => _showStatusConfirmDialog(
+                          title: 'Konfirmasi Tugas',
+                          content: 'Apakah Anda ingin menerima tugas ini?',
+                          targetStatus: 'confirmed',
+                          successMessage: 'Tugas berhasil dikonfirmasi!',
+                        ),
+                        icon: const Icon(Icons.check_circle_outline, size: 16),
+                        label: const Text('Terima Tugas'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.success,
+                          minimumSize: const Size(0, 42),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  if (isConfirmed) ...[
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: () => _showStatusConfirmDialog(
+                          title: 'Mulai Pengerjaan',
+                          content:
+                              'Apakah Anda ingin mulai mengerjakan tugas ini?',
+                          targetStatus: 'in_progress',
+                          successMessage: 'Status: Sedang dikerjakan.',
+                        ),
+                        icon: const Icon(Icons.play_arrow, size: 16),
+                        label: const Text('Mulai Pengerjaan'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.orange,
+                          minimumSize: const Size(0, 42),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  if (isPending || isConfirmed) ...[
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () => _showCancelDialog(),
+                        icon: const Icon(Icons.cancel_outlined,
+                            size: 16, color: AppColors.danger),
+                        label: const Text(
+                          'Batalkan Pesanan',
+                          style: TextStyle(color: AppColors.danger),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 42),
+                          side: const BorderSide(color: AppColors.danger),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   SizedBox(
                     width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: () => _showCancelDialog(),
-                      icon: const Icon(Icons.cancel_outlined, size: 16, color: Colors.red),
-                      label: const Text(
-                        'Batalkan Pesanan',
-                        style: TextStyle(color: Colors.red),
-                      ),
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(context),
                       style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: Colors.red),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        minimumSize: const Size(0, 42),
+                        foregroundColor: AppColors.textSecondaryOf(context),
+                        side: BorderSide(color: AppColors.borderOf(context)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                       ),
+                      child: const Text('Kembali ke Pesanan'),
                     ),
                   ),
                 ],
               ],
             ),
+          ),
           const SizedBox(height: 20),
         ],
       ),

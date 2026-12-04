@@ -52,8 +52,15 @@
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label">Spesialisasi (opsional)</label>
-                    <input type="text" name="specialization" value="{{ old('specialization') }}" class="form-control">
+                    <label for="specialization" class="form-label">Jenis Jasa *</label>
+                    <select id="specialization" name="specialization" class="form-select @error('specialization') is-invalid @enderror" required>
+                        <option value="">Pilih jenis jasa</option>
+                        <option value="AC" @selected(old('specialization') === 'AC')>Penyedia Jasa AC</option>
+                        <option value="Gadget" @selected(old('specialization') === 'Gadget')>Penyedia Jasa Gadget</option>
+                    </select>
+                    @error('specialization')
+                        <div class="invalid-feedback">{{ $message }}</div>
+                    @enderror
                 </div>
 
                 <div class="mb-3">
@@ -65,6 +72,8 @@
                     <label class="form-label">Konfirmasi Password</label>
                     <input type="password" name="password_confirmation" class="form-control" required>
                 </div>
+
+                @include('auth.partials.captcha', ['theme' => 'light'])
 
                 <div class="d-grid gap-2">
                     <button class="btn btn-primary" type="submit"><i class="bi bi-person-plus"></i> Daftar Penyedia</button>

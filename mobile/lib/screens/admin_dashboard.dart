@@ -3,13 +3,17 @@ import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
 import '../models/booking.dart';
 import '../models/invoice.dart';
+import '../models/service_item.dart';
+import '../models/technician.dart';
 import '../models/user.dart';
 import '../services/api_service.dart';
+import '../utils/formatters.dart';
 import '../widgets/app_empty_state.dart';
 import '../widgets/app_section_header.dart';
 import '../widgets/app_stat_card.dart';
 import '../widgets/booking_card.dart';
 import 'login_screen.dart';
+import 'tax_remittance_screen.dart';
 
 class AdminDashboard extends StatefulWidget {
   final User initialUser;
@@ -24,6 +28,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
   late User _user;
   List<Booking> _bookings = [];
   List<Invoice> _invoices = [];
+  List<ServiceItem> _services = [];
+  List<Technician> _technicians = [];
   bool _isLoading = true;
 
   @override
@@ -40,6 +46,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
         ApiService.getProfile(),
         ApiService.getBookings(),
         ApiService.getInvoices(),
+        ApiService.getServices().catchError((_) => <ServiceItem>[]),
+        ApiService.getTechnicians().catchError((_) => <Technician>[]),
       ]);
 
       if (!mounted) return;
@@ -48,6 +56,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
         _user = results[0] as User;
         _bookings = results[1] as List<Booking>;
         _invoices = results[2] as List<Invoice>;
+        _services = results[3] as List<ServiceItem>;
+        _technicians = results[4] as List<Technician>;
         _isLoading = false;
       });
     } catch (e) {
@@ -120,28 +130,12 @@ class _AdminDashboardState extends State<AdminDashboard> {
         _invoices.where((invoice) => invoice.status != 'paid').length;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.bg(context),
       appBar: AppBar(
-        title: Row(
-          children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: AppColors.primaryLight,
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-              ),
-              child: const Icon(
-                Icons.admin_panel_settings_rounded,
-                size: 20,
-                color: AppColors.primary,
-              ),
-            ),
-            const SizedBox(width: 10),
-            const Text('Konsol Admin'),
-          ],
-        ),
+        titleSpacing: 16,
+        title: const JasakuBrandLogo(suffix: 'Admin'),
         actions: [
+          const ThemeToggleButton(),
           IconButton(
             tooltip: 'Perbarui Data',
             onPressed: _loadData,
@@ -172,9 +166,9 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(AppRadius.lg),
-                      border: Border.all(color: AppColors.border, width: 1),
+                      color: AppColors.cardOf(context),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppColors.borderOf(context), width: 1),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -182,40 +176,42 @@ class _AdminDashboardState extends State<AdminDashboard> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              'Administrator: ${_user.name}',
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.textPrimary,
-                                letterSpacing: -0.2,
+                            Expanded(
+                              child: Text(
+                                'Administrator: ${_user.name}',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textPrimaryOf(context),
+                                  letterSpacing: -0.2,
+                                ),
                               ),
                             ),
                             Container(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
-                                color: AppColors.primaryLight,
+                                color: AppColors.primary.withValues(alpha: 0.15),
                                 borderRadius:
                                     BorderRadius.circular(AppRadius.pill),
                               ),
-                              child: const Text(
+                              child: Text(
                                 'Mobile Admin',
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
-                                  color: AppColors.primaryDark,
+                                  color: AppColors.brandBlue(context),
                                 ),
                               ),
                             ),
                           ],
                         ),
                         const SizedBox(height: 6),
-                        const Text(
-                          'Ringkasan operasional servis AC JASAKU. Gunakan dashboard web untuk manajemen sistem dan konfigurasi tarif penuh.',
+                        Text(
+                          'Ringkasan operasional servis AC & Gadget JASAKU. Selaras dengan KPI Dashboard Web.',
                           style: TextStyle(
                             fontSize: 13,
-                            color: AppColors.textSecondary,
+                            color: AppColors.textSecondaryOf(context),
                             height: 1.35,
                           ),
                         ),
@@ -224,54 +220,126 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   ),
                   const SizedBox(height: 18),
 
-                  // Capped 2-Column KPI Grid
-                  GridView.count(
-                    crossAxisCount: 2,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    mainAxisSpacing: 10,
-                    crossAxisSpacing: 10,
-                    childAspectRatio: 1.35,
-                    children: [
-                      AppStatCard(
-                        label: 'Total Booking',
-                        value: _bookings.length.toString(),
-                        icon: Icons.receipt_long_rounded,
-                        accentColor: AppColors.primary,
-                      ),
-                      AppStatCard(
-                        label: 'Menunggu',
-                        value: pending.toString(),
-                        icon: Icons.pending_actions_rounded,
-                        accentColor: AppColors.warning,
-                      ),
-                      AppStatCard(
-                        label: 'Dalam Proses',
-                        value: inProgress.toString(),
-                        icon: Icons.engineering_rounded,
-                        accentColor: AppColors.info,
-                      ),
-                      AppStatCard(
-                        label: 'Selesai',
-                        value: completed.toString(),
-                        icon: Icons.check_circle_outline_rounded,
-                        accentColor: AppColors.success,
-                      ),
-                      AppStatCard(
-                        label: 'Total Tagihan',
-                        value: _invoices.length.toString(),
-                        icon: Icons.request_quote_outlined,
-                        accentColor: AppColors.primary,
-                      ),
-                      AppStatCard(
-                        label: 'Belum Bayar',
-                        value: unpaid.toString(),
-                        icon: Icons.warning_amber_rounded,
-                        accentColor: AppColors.danger,
-                      ),
-                    ],
+                  // Capped 2-Column KPI Grid (selaras Web Admin Dashboard)
+                  Builder(
+                    builder: (context) {
+                      final now = DateTime.now();
+                      final todayBookings = _bookings.where((b) {
+                        final d = b.scheduledDate;
+                        return d != null &&
+                            d.year == now.year &&
+                            d.month == now.month &&
+                            d.day == now.day;
+                      }).length;
+                      final cancelled = _bookings
+                          .where((b) => b.status == 'cancelled')
+                          .length;
+                      final totalRevenue = _invoices
+                          .where((inv) => inv.isPaid)
+                          .fold<double>(0.0, (sum, inv) => sum + inv.total);
+                      final availableTechs = _technicians
+                          .where((t) => t.status.toLowerCase() == 'available')
+                          .length;
+
+                      return GridView.count(
+                        crossAxisCount: 2,
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        mainAxisSpacing: 10,
+                        crossAxisSpacing: 10,
+                        childAspectRatio: 1.35,
+                        children: [
+                          AppStatCard(
+                            label: 'Total Booking',
+                            value: _bookings.length.toString(),
+                            icon: Icons.receipt_long_rounded,
+                            accentColor: AppColors.primary,
+                          ),
+                          AppStatCard(
+                            label: 'Total Pendapatan',
+                            value: formatRupiah(totalRevenue),
+                            icon: Icons.account_balance_wallet_rounded,
+                            accentColor: AppColors.success,
+                          ),
+                          AppStatCard(
+                            label: 'Pesanan Hari Ini',
+                            value: todayBookings.toString(),
+                            icon: Icons.today_rounded,
+                            accentColor: AppColors.info,
+                          ),
+                          AppStatCard(
+                            label: 'Menunggu',
+                            value: pending.toString(),
+                            icon: Icons.pending_actions_rounded,
+                            accentColor: AppColors.warning,
+                          ),
+                          AppStatCard(
+                            label: 'Dalam Proses',
+                            value: inProgress.toString(),
+                            icon: Icons.engineering_rounded,
+                            accentColor: AppColors.info,
+                          ),
+                          AppStatCard(
+                            label: 'Selesai',
+                            value: completed.toString(),
+                            icon: Icons.check_circle_outline_rounded,
+                            accentColor: AppColors.success,
+                          ),
+                          AppStatCard(
+                            label: 'Dibatalkan',
+                            value: cancelled.toString(),
+                            icon: Icons.cancel_outlined,
+                            accentColor: AppColors.danger,
+                          ),
+                          AppStatCard(
+                            label: 'Teknisi Siap',
+                            value: '$availableTechs/${_technicians.length}',
+                            icon: Icons.people_outline_rounded,
+                            accentColor: AppColors.primary,
+                          ),
+                          AppStatCard(
+                            label: 'Total Layanan',
+                            value: _services.length.toString(),
+                            icon: Icons.home_repair_service_outlined,
+                            accentColor: AppColors.primaryAccent,
+                          ),
+                          AppStatCard(
+                            label: 'Belum Bayar',
+                            value: unpaid.toString(),
+                            icon: Icons.warning_amber_rounded,
+                            accentColor: AppColors.danger,
+                          ),
+                        ],
+                      );
+                    },
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 18),
+
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                const TaxRemittanceScreen(isAdmin: true),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.account_balance_rounded, size: 18),
+                      label: const Text('Verifikasi Setoran PPN'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(0, 44),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
 
                   // Recent Bookings Feed
                   AppSectionHeader(

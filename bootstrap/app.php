@@ -6,17 +6,18 @@ use Illuminate\Foundation\Configuration\Middleware;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
-    web: __DIR__.'/../routes/web.php',
-    api: __DIR__.'/../routes/api.php',
-    commands: __DIR__.'/../routes/console.php',
-    health: '/up',
-)
+        web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
+        commands: __DIR__.'/../routes/console.php',
+        health: '/up',
+    )
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->alias([
             'admin' => \App\Http\Middleware\CheckAdminRole::class,
             'customer' => \App\Http\Middleware\CheckCustomerRole::class,
             'technician' => \App\Http\Middleware\CheckTechnicianRole::class,
         ]);
+        $middleware->validateCsrfTokens(except: ['webhooks/midtrans']);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

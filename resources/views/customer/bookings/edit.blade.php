@@ -25,13 +25,24 @@
                             @csrf
                             @method('PUT')
 
+                            <div class="mb-4">
+                                <label for="category" class="form-label"><strong>Pilih Kategori Jasa <span class="text-danger">*</span></strong></label>
+                                <select class="form-control @error('category') is-invalid @enderror" id="category" name="category" required onchange="filterServices()">
+                                    <option value="AC" @selected(old('category', $selectedCategory) === 'AC')>Jasa AC</option>
+                                    <option value="Gadget" @selected(old('category', $selectedCategory) === 'Gadget')>Jasa Gadget</option>
+                                </select>
+                                @error('category')
+                                    <div class="invalid-feedback">{{ $message }}</div>
+                                @enderror
+                            </div>
+
                             <!-- Layanan Selection -->
                             <div class="mb-4">
                                 <label for="service_id" class="form-label"><strong>Pilih Layanan <span class="text-danger">*</span></strong></label>
                                 <select class="form-control @error('service_id') is-invalid @enderror" id="service_id" name="service_id" required onchange="updateServiceInfo()">
                                     <option value="">-- Pilih Layanan --</option>
                                     @foreach($services as $service)
-                                        <option value="{{ $service->id }}" data-price="{{ $service->price }}" data-description="{{ $service->description }}" @if($booking->service_id == $service->id) selected @endif>
+                                        <option value="{{ $service->id }}" data-category="{{ $service->category ?? 'AC' }}" data-price="{{ $service->price }}" data-description="{{ $service->description }}" @if((string) old('service_id', $booking->service_id) === (string) $service->id) selected @endif>
                                             {{ $service->name }}
                                         </option>
                                     @endforeach
@@ -52,7 +63,7 @@
                                 <select class="form-control @error('technician_id') is-invalid @enderror" id="technician_id" name="technician_id">
                                     <option value="">-- Biarkan Admin Menugaskan --</option>
                                     @foreach($technicians as $technician)
-                                        <option value="{{ $technician->id }}" @if($booking->technician_id == $technician->id) selected @endif>
+                                        <option value="{{ $technician->id }}" data-specialization="{{ strtolower($technician->specialization) }}" @if(old('technician_id', $booking->technician_id) == $technician->id) selected @endif>
                                             {{ $technician->name }} ({{ $technician->specialization }})
                                         </option>
                                     @endforeach
@@ -66,11 +77,11 @@
                             <!-- Schedule Date & Time -->
                             <div class="mb-4">
                                 <label for="scheduled_date" class="form-label"><strong>Tanggal & Waktu Jadwal <span class="text-danger">*</span></strong></label>
-                                <input type="datetime-local" class="form-control @error('scheduled_date') is-invalid @enderror" id="scheduled_date" name="scheduled_date" value="{{ $booking->scheduled_date->format('Y-m-d\TH:i') }}" min="{{ now()->addHours(2)->format('Y-m-d\TH:i') }}" required>
+                                <input type="datetime-local" class="form-control @error('scheduled_date') is-invalid @enderror" id="scheduled_date" name="scheduled_date" value="{{ $booking->scheduled_date->format('Y-m-d\TH:i') }}" required>
                                 @error('scheduled_date')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
-                                <small class="text-muted d-block mt-2"><i class="bi bi-clock me-1"></i>Pilih jadwal minimal 2 jam dari waktu saat ini agar teknisi dapat bersiap.</small>
+                                <small class="text-muted d-block mt-2">Pilih tanggal dan waktu kapan Anda ingin layanan dilakukan</small>
                             </div>
 
                             <!-- Notes -->
@@ -131,6 +142,52 @@
     @endif
 
     <script>
+        function filterServices() {
+            const category = document.getElementById('category').value;
+            const select = document.getElementById('service_id');
+            const technicianSelect = document.getElementById('technician_id');
+            let selectedServiceHidden = false;
+            let selectedTechnicianHidden = false;
+
+            Array.from(select.options).forEach(function(option) {
+                if (!option.value) {
+                    return;
+                }
+
+                const isAvailable = option.getAttribute('data-category') === category;
+                option.hidden = !isAvailable;
+                option.disabled = !isAvailable;
+
+                if (option.selected && !isAvailable) {
+                    selectedServiceHidden = true;
+                }
+            });
+
+            Array.from(technicianSelect.options).forEach(function(option) {
+                if (!option.value) {
+                    return;
+                }
+
+                const specialization = option.getAttribute('data-specialization') || '';
+                const isAvailable = specialization.includes(category.toLowerCase());
+                option.hidden = !isAvailable;
+                option.disabled = !isAvailable;
+
+                if (option.selected && !isAvailable) {
+                    selectedTechnicianHidden = true;
+                }
+            });
+
+            if (selectedServiceHidden) {
+                select.value = '';
+                updateServiceInfo();
+            }
+
+            if (selectedTechnicianHidden) {
+                technicianSelect.value = '';
+            }
+        }
+
         function updateServiceInfo() {
             const select = document.getElementById('service_id');
             const selected = select.options[select.selectedIndex];
@@ -146,6 +203,7 @@
 
         // Update on page load
         document.addEventListener('DOMContentLoaded', function() {
+            filterServices();
             updateServiceInfo();
 
             // Set minimum date to now

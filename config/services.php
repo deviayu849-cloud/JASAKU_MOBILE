@@ -57,20 +57,12 @@ return [
         'client_key' => env('MIDTRANS_CLIENT_KEY'),
         'merchant_id' => env('MIDTRANS_MERCHANT_ID'),
         'is_production' => env('MIDTRANS_IS_PRODUCTION', false),
+        'snap_url' => env('MIDTRANS_IS_PRODUCTION', false)
+            ? 'https://app.midtrans.com'
+            : 'https://app.sandbox.midtrans.com',
         'api_url' => env('MIDTRANS_IS_PRODUCTION', false) 
             ? 'https://api.midtrans.com' 
             : 'https://app.sandbox.midtrans.com',
     ],
-
-        'postmark' => [
-        'token' => env('POSTMARK_TOKEN'),
-    ],
-
-    'firebase' => [
-    'credentials' => env(
-        'FIREBASE_CREDENTIALS',
-        'storage/app/firebase/service-account.json'
-    ),
-],
 
 ];

@@ -3,8 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Payment;
-use App\Models\Transaction;
-use App\Notifications\PaymentSuccessNotification;
 use App\Services\Payment\PaymentGatewayService;
 use App\Services\Payment\MidtransService;
 use Illuminate\Http\Request;
@@ -56,34 +54,46 @@ class PaymentWebhookController extends Controller
                 return response()->json(['error' => 'Invalid signature'], 401);
             }
 
-            // Cari payment berdasarkan transaction_id atau order_id
+            // Snap creation initially stores order_id until Midtrans sends transaction_id.
             $transactionId = $data['transaction_id'] ?? null;
             $orderId = $data['order_id'] ?? null;
-            
-            $payment = Payment::where('transaction_id', $transactionId)->first();
-            
-            // Jika payment tidak ditemukan, coba cari transaction (e-commerce payment)
-            if (!$payment) {
-                $transaction = Transaction::where('transaction_number', $orderId)->first();
-                
-                if ($transaction) {
-                    // Process e-commerce transaction payment
-                    $this->processTransactionNotification($transaction, $data);
-                    
-                    return response()->json([
-                        'success' => true,
-                        'message' => 'Webhook processed successfully (transaction)',
-                    ]);
-                } else {
-                    Log::warning('Payment/Transaction not found', [
-                        'transaction_id' => $transactionId,
-                        'order_id' => $orderId,
-                    ]);
-                    return response()->json(['error' => 'Payment/Transaction not found'], 404);
-                }
+            if (!$transactionId && !$orderId) {
+                return response()->json(['error' => 'Missing transaction identifier'], 422);
             }
 
-            // Process webhook notification untuk invoice payment
+            $payment = Payment::where(function ($query) use ($transactionId, $orderId) {
+                if ($transactionId) {
+                    $query->where('transaction_id', $transactionId);
+                }
+
+                if ($orderId) {
+                    $transactionId
+                        ? $query->orWhere('transaction_id', $orderId)
+                        : $query->where('transaction_id', $orderId);
+                }
+            })
+                ->first();
+
+            if (!$payment) {
+                Log::warning('Payment not found for transaction', [
+                    'transaction_id' => $transactionId,
+                    'order_id' => $orderId,
+                ]);
+                return response()->json(['error' => 'Payment not found'], 404);
+            }
+
+            if (isset($data['gross_amount'])
+                && number_format((float) $data['gross_amount'], 2, '.', '')
+                    !== number_format((float) $payment->amount, 2, '.', '')) {
+                Log::warning('Midtrans webhook amount does not match payment', [
+                    'payment_id' => $payment->id,
+                    'order_id' => $orderId,
+                ]);
+
+                return response()->json(['error' => 'Amount mismatch'], 422);
+            }
+
+            // Process webhook notification
             $this->processNotification($payment, $data);
 
             return response()->json([
@@ -119,8 +129,9 @@ class PaymentWebhookController extends Controller
 
         // Update payment
         $payment->update([
+            'transaction_id' => $data['transaction_id'] ?? $payment->transaction_id,
             'gateway_status' => $transactionStatus,
-            'gateway_response' => json_encode($data),
+            'gateway_response' => $data,
         ]);
 
         // Handle based on status
@@ -171,36 +182,6 @@ class PaymentWebhookController extends Controller
                 'payment_id' => $payment->id,
                 'invoice_id' => $payment->invoice_id,
             ]);
-
-            // Send payment success notification to customer
-            $customer = $payment->invoice->booking->customer->user;
-            if ($customer) {
-                try {
-                    // Get or create a transaction for notification
-                    $transaction = Transaction::firstOrCreate(
-                        ['invoice_id' => $payment->invoice_id],
-                        [
-                            'user_id' => $customer->id,
-                            'transaction_number' => 'INV-' . $payment->invoice->invoice_number,
-                            'total' => $payment->invoice->total,
-                            'status' => 'paid',
-                            'payment_date' => now(),
-                        ]
-                    );
-
-                    $customer->notify(new PaymentSuccessNotification($transaction));
-
-                    Log::info('Payment success notification sent', [
-                        'payment_id' => $payment->id,
-                        'customer_id' => $customer->id,
-                    ]);
-                } catch (\Exception $e) {
-                    Log::error('Failed to send payment notification', [
-                        'payment_id' => $payment->id,
-                        'error' => $e->getMessage(),
-                    ]);
-                }
-            }
         }
     }
 
@@ -213,6 +194,10 @@ class PaymentWebhookController extends Controller
      */
     private function handlePaymentPending(Payment $payment, array $data): void
     {
+        if ($payment->isApproved()) {
+            return;
+        }
+
         // Update notes
         $payment->update([
             'notes' => 'Payment pending di gateway (Midtrans)',
@@ -233,6 +218,10 @@ class PaymentWebhookController extends Controller
      */
     private function handlePaymentFailed(Payment $payment, array $data, string $reason): void
     {
+        if ($payment->isApproved()) {
+            return;
+        }
+
         // Reject payment
         $payment->update([
             'status' => 'rejected',
@@ -262,81 +251,6 @@ class PaymentWebhookController extends Controller
         Log::info('Payment challenged from Midtrans', [
             'payment_id' => $payment->id,
         ]);
-    }
-
-    /**
-     * Process transaction notification (e-commerce payment)
-     * 
-     * @param Transaction $transaction
-     * @param array $data Webhook data dari Midtrans
-     * @return void
-     */
-    private function processTransactionNotification(Transaction $transaction, array $data): void
-    {
-        $transactionStatus = $data['transaction_status'] ?? null;
-        $fraudStatus = $data['fraud_status'] ?? 'accept';
-
-        // Map Midtrans status
-        $mappedStatus = $this->mapMidtransStatus($transactionStatus, $fraudStatus);
-
-        // Update transaction
-        $transaction->update([
-            'gateway_status' => $transactionStatus,
-            'gateway_response' => json_encode($data),
-        ]);
-
-        // Handle based on status
-        switch ($mappedStatus) {
-            case 'settlement':
-            case 'capture':
-                // Payment sukses
-                $transaction->update([
-                    'status' => 'paid',
-                    'payment_date' => now(),
-                ]);
-
-                Log::info('Transaction payment successful from Midtrans', [
-                    'transaction_id' => $transaction->id,
-                    'user_id' => $transaction->user_id,
-                ]);
-                break;
-
-            case 'pending':
-                // Payment masih pending
-                $transaction->update([
-                    'status' => 'awaiting_payment',
-                ]);
-
-                Log::info('Transaction payment pending from Midtrans', [
-                    'transaction_id' => $transaction->id,
-                ]);
-                break;
-
-            case 'deny':
-            case 'expire':
-            case 'cancel':
-                // Payment gagal
-                $transaction->update([
-                    'status' => 'failed',
-                ]);
-
-                Log::warning('Transaction payment failed from Midtrans', [
-                    'transaction_id' => $transaction->id,
-                    'reason' => $mappedStatus,
-                ]);
-                break;
-
-            case 'challenge':
-                // Payment dalam review
-                $transaction->update([
-                    'status' => 'awaiting_payment',
-                ]);
-
-                Log::info('Transaction payment challenged from Midtrans', [
-                    'transaction_id' => $transaction->id,
-                ]);
-                break;
-        }
     }
 
     /**

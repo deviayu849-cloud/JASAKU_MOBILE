@@ -7,8 +7,8 @@ import 'firebase_options.dart';
 import 'models/user.dart';
 import 'screens/admin_dashboard.dart';
 import 'screens/customer_dashboard.dart';
-import 'screens/login_screen.dart';
 import 'screens/technician_dashboard.dart';
+import 'screens/welcome_screen.dart';
 import 'services/api_service.dart';
 import 'services/notification_service.dart';
 
@@ -25,8 +25,9 @@ Future<void> main() async {
     firebaseMessagingBackgroundHandler,
   );
 
-  // Inisialisasi layanan notifikasi.
+  // Inisialisasi layanan notifikasi & tema Web-matched.
   await NotificationService.initialize();
+  await ThemeController.load();
 
   runApp(const MyApp());
 }
@@ -56,8 +57,8 @@ class _MyAppState extends State<MyApp> {
       final token = await ApiService.getToken();
 
       if (token == null || token.isEmpty) {
-        debugPrint('Token tidak ditemukan. Membuka LoginScreen.');
-        return const LoginScreen();
+        debugPrint('Token tidak ditemukan. Membuka WelcomeScreen.');
+        return const WelcomeScreen();
       }
 
       debugPrint('Token ditemukan. Mengambil profil...');
@@ -81,36 +82,45 @@ class _MyAppState extends State<MyApp> {
 
       await ApiService.clearSession();
 
-      return const LoginScreen();
+      return const WelcomeScreen();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      navigatorKey: navigatorKey,
-      debugShowCheckedModeBanner: false,
-      title: 'JASAKU',
-      theme: AppTheme.lightTheme,
-      home: FutureBuilder<Widget>(
-        future: _initialScreenFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Scaffold(
-              backgroundColor: Colors.white,
-              body: Center(
-                child: CircularProgressIndicator(),
-              ),
-            );
-          }
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: ThemeController.mode,
+      builder: (context, themeMode, _) {
+        return MaterialApp(
+          navigatorKey: navigatorKey,
+          debugShowCheckedModeBanner: false,
+          title: 'JASAKU',
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: themeMode,
+          home: FutureBuilder<Widget>(
+            future: _initialScreenFuture,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return Scaffold(
+                  backgroundColor: themeMode == ThemeMode.dark
+                      ? AppColors.darkBackground
+                      : AppColors.background,
+                  body: const Center(
+                    child: CircularProgressIndicator(),
+                  ),
+                );
+              }
 
-          if (snapshot.hasError) {
-            return const LoginScreen();
-          }
+              if (snapshot.hasError) {
+                return const WelcomeScreen();
+              }
 
-          return snapshot.data ?? const LoginScreen();
-        },
-      ),
+              return snapshot.data ?? const WelcomeScreen();
+            },
+          ),
+        );
+      },
     );
   }
 

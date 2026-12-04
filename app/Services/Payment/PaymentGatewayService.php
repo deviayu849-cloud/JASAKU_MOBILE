@@ -68,21 +68,26 @@ class PaymentGatewayService
     private function createMidtransPayment(Payment $payment, Invoice $invoice): array
     {
         $midtransService = new MidtransService();
+        $orderId = 'INV-' . $invoice->id . '-' . $payment->id;
         
-        $result = $midtransService->createTransaction([
-            'order_id' => 'INV-' . $invoice->id . '-' . $payment->id,
+        $transactionData = [
+            'order_id' => $orderId,
             'gross_amount' => (int) $payment->amount,
             'payment_method' => $payment->payment_method,
             'invoice_id' => $invoice->id,
             'payment_id' => $payment->id,
             'customer_email' => $invoice->booking->customer->email,
             'customer_name' => $invoice->booking->customer->name,
-        ]);
+        ];
+
+        $result = $payment->payment_method === 'qris'
+            ? $midtransService->createQrisSnapTransaction($transactionData)
+            : $midtransService->createTransaction($transactionData);
 
         if ($result['success']) {
             // Update payment dengan gateway data
             $payment->update([
-                'transaction_id' => $result['transaction_id'],
+                'transaction_id' => $result['transaction_id'] ?? $orderId,
                 'payment_url' => $result['payment_url'],
                 'gateway_response' => $result['response'],
                 'gateway_status' => 'pending',
@@ -95,6 +100,10 @@ class PaymentGatewayService
                 'transaction_id' => $result['transaction_id'],
                 'message' => 'Payment berhasil dibuat. Silakan lanjutkan pembayaran.',
             ];
+        }
+
+        if ($payment->payment_method === 'qris') {
+            $payment->delete();
         }
 
         return [
@@ -141,10 +150,14 @@ class PaymentGatewayService
 
         // Update invoice status ke paid
         $invoice = $payment->invoice;
-        $invoice->update([
-            'status' => 'paid',
-            'paid_date' => now(),
-        ]);
+        $approvedAmount = $invoice->payments()->approved()->sum('amount');
+
+        if ($approvedAmount >= $invoice->total) {
+            $invoice->update([
+                'status' => 'paid',
+                'paid_date' => now(),
+            ]);
+        }
 
         return true;
     }
@@ -195,7 +208,7 @@ class PaymentGatewayService
     private function determineGateway(string $paymentMethod): string
     {
         // E-wallet methods menggunakan Midtrans
-        $midtransMethods = ['e_wallet', 'credit_card', 'bank_transfer'];
+        $midtransMethods = ['e_wallet', 'credit_card', 'bank_transfer', 'qris'];
 
         if (in_array($paymentMethod, $midtransMethods) && Config::get('services.midtrans.enabled')) {
             return 'midtrans';

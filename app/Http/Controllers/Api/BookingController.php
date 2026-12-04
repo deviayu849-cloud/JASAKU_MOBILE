@@ -964,4 +964,75 @@ private function sendPushNotification(
             'booking' => new BookingResource($refreshedBooking),
         ], 200);
     }
+
+    /**
+     * Edit pemesanan lengkap (layanan, teknisi, jadwal, catatan) saat status masih pending.
+     */
+    public function update(Request $request, Booking $booking): JsonResponse
+    {
+        $user = $request->user();
+        $customer = Customer::where('email', $user->email)->first();
+
+        if (!$customer || $booking->customer_id !== $customer->id) {
+            return response()->json([
+                'message' => 'Anda tidak memiliki akses untuk mengubah pemesanan ini.',
+            ], 403);
+        }
+
+        if ($booking->status !== 'pending') {
+            return response()->json([
+                'message' => 'Pemesanan hanya dapat diedit ketika status masih Pending.',
+            ], 422);
+        }
+
+        $minTime = Carbon::now()->addMinutes(30);
+        $validated = $request->validate([
+            'service_id' => 'required|exists:services,id',
+            'technician_id' => 'nullable|exists:technicians,id',
+            'scheduled_date' => 'required|date|after:' . $minTime->toIso8601String(),
+            'notes' => 'nullable|string|max:500',
+        ], [
+            'scheduled_date.after' => 'Jadwal servis minimal 30 menit dari waktu saat ini.',
+        ]);
+
+        $service = Service::findOrFail($validated['service_id']);
+        $targetDate = Carbon::parse($validated['scheduled_date']);
+
+        if (!empty($validated['technician_id'])) {
+            $conflict = Booking::where('technician_id', $validated['technician_id'])
+                ->where('id', '!=', $booking->id)
+                ->whereIn('status', ['pending', 'confirmed', 'en_route', 'in_progress'])
+                ->where('scheduled_date', '>=', $targetDate->copy()->subHours(2))
+                ->where('scheduled_date', '<=', $targetDate->copy()->addHours(2))
+                ->first();
+
+            if ($conflict) {
+                $conflictTime = Carbon::parse($conflict->scheduled_date)->format('H:i');
+                return response()->json([
+                    'message' => 'Teknisi sudah memiliki jadwal servis lain pada jam ' . $conflictTime . ' WIB.',
+                ], 422);
+            }
+        }
+
+        $booking->update([
+            'service_id' => $service->id,
+            'technician_id' => $validated['technician_id'] ?? null,
+            'scheduled_date' => $targetDate->format('Y-m-d H:i:s'),
+            'notes' => $validated['notes'] ?? null,
+            'total_price' => $service->price,
+        ]);
+
+        $refreshedBooking = $booking->fresh([
+            'service',
+            'technician',
+            'customer',
+            'invoice.payments',
+            'rating',
+        ]);
+
+        return response()->json([
+            'message' => 'Pemesanan berhasil diperbarui.',
+            'booking' => new BookingResource($refreshedBooking),
+        ], 200);
+    }
 }

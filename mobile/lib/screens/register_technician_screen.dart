@@ -22,7 +22,7 @@ class _RegisterTechnicianScreenState extends State<RegisterTechnicianScreen> {
   final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
   final _addressController = TextEditingController();
-  final _specializationController = TextEditingController();
+  final _specializationController = TextEditingController(text: 'AC');
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
   bool _isLoading = false;
@@ -244,13 +244,30 @@ class _RegisterTechnicianScreenState extends State<RegisterTechnicianScreen> {
                                 v == null || v.trim().isEmpty ? 'Nomor telepon wajib diisi.' : null,
                           ),
                           const SizedBox(height: 14),
-                          TextFormField(
-                            controller: _specializationController,
+                          DropdownButtonFormField<String>(
+                            value: (_specializationController.text == 'Gadget' ||
+                                    _specializationController.text == 'AC')
+                                ? _specializationController.text
+                                : 'AC',
                             decoration: const InputDecoration(
                               labelText: 'Spesialisasi / Keahlian',
-                              hintText: 'Contoh: Cuci AC, Bongkar Pasang, Perbaikan Inverter',
                               prefixIcon: Icon(Icons.build_outlined, size: 20),
                             ),
+                            items: const [
+                              DropdownMenuItem(
+                                value: 'AC',
+                                child: Text('Teknisi AC'),
+                              ),
+                              DropdownMenuItem(
+                                value: 'Gadget',
+                                child: Text('Teknisi Gadget'),
+                              ),
+                            ],
+                            onChanged: (val) {
+                              if (val != null) {
+                                _specializationController.text = val;
+                              }
+                            },
                           ),
                           const SizedBox(height: 14),
                           TextFormField(

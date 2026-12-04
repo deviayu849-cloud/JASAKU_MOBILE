@@ -545,6 +545,8 @@
                         @enderror
                     </div>
 
+                    @include('auth.partials.captcha', ['theme' => 'light', 'groupClass' => 'form-group'])
+
                     <button type="submit" class="btn-sign-in">
                         <i class="bi bi-box-arrow-in-right"></i> Masuk ke Dashboard
                     </button>

@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\OtpController;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -29,9 +30,9 @@ class AuthController extends Controller
             'password' => 'required|string',
         ]);
 
-        $user = User::where('email', $validated['email'])->first();
+        $user = User::where('email', strtolower(trim($validated['email'])))->first();
 
-        if (!$user || !Hash::check($validated['password'], $user->password)) {
+        if (!$user || !$user->verifyPassword($validated['password'])) {
             return response()->json([
                 'message' => 'Email atau password salah.',
                 'errors' => [
@@ -374,6 +375,42 @@ class AuthController extends Controller
     }
 
     /**
+     * Change user email with password confirmation.
+     */
+    public function changeEmail(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'email' => 'required|email|max:255|unique:users,email,' . $user->id,
+            'password' => 'required|string',
+        ]);
+
+        if (!Hash::check($validated['password'], $user->password)) {
+            throw ValidationException::withMessages([
+                'password' => ['Password konfirmasi tidak sesuai.'],
+            ]);
+        }
+
+        $user->update([
+            'email' => $validated['email'],
+        ]);
+
+        Customer::where('user_id', $user->id)->update([
+            'email' => $validated['email'],
+        ]);
+
+        Technician::where('user_id', $user->id)->update([
+            'email' => $validated['email'],
+        ]);
+
+        return response()->json([
+            'message' => 'Email berhasil diperbarui.',
+            'user' => new UserResource($user->fresh()),
+        ], 200);
+    }
+
+    /**
      * Change user password.
      */
     public function changePassword(Request $request): JsonResponse
@@ -397,6 +434,87 @@ class AuthController extends Controller
 
         return response()->json([
             'message' => 'Password berhasil diperbarui.',
+        ], 200);
+    }
+
+    /**
+     * Tahap 1a: Generate 5-character CAPTCHA code for authenticated user's Lupa Password flow.
+     */
+    public function forgotPasswordCaptcha(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        $code = '';
+        for ($i = 0; $i < 5; $i++) {
+            $code .= $chars[random_int(0, strlen($chars) - 1)];
+        }
+
+        $token = bin2hex(random_bytes(16));
+        Cache::put("fp_captcha:{$user->id}:{$token}", $code, now()->addMinutes(10));
+
+        return response()->json([
+            'captcha_token' => $token,
+            'code' => $code,
+        ], 200);
+    }
+
+    /**
+     * Tahap 1b: Verify CAPTCHA and return a short-lived reset_token for Tahap 2.
+     */
+    public function verifyForgotPasswordCaptcha(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $validated = $request->validate([
+            'captcha_token' => 'required|string',
+            'captcha_code' => 'required|string|size:5',
+        ]);
+
+        $cacheKey = "fp_captcha:{$user->id}:{$validated['captcha_token']}";
+        $expected = Cache::get($cacheKey);
+
+        if (!$expected || strtoupper(trim($validated['captcha_code'])) !== strtoupper((string) $expected)) {
+            throw ValidationException::withMessages([
+                'captcha_code' => ['Kode CAPTCHA tidak sesuai atau sudah kadaluarsa. Silakan coba lagi.'],
+            ]);
+        }
+
+        Cache::forget($cacheKey);
+
+        $resetToken = bin2hex(random_bytes(20));
+        Cache::put("fp_reset:{$user->id}:{$resetToken}", true, now()->addMinutes(10));
+
+        return response()->json([
+            'message' => 'CAPTCHA berhasil diverifikasi. Silakan buat password baru.',
+            'reset_token' => $resetToken,
+        ], 200);
+    }
+
+    /**
+     * Tahap 2: Reset password using verified reset_token (without needing current_password).
+     */
+    public function resetForgotPassword(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $validated = $request->validate([
+            'reset_token' => 'required|string',
+            'password' => 'required|string|min:8|confirmed',
+        ]);
+
+        $resetKey = "fp_reset:{$user->id}:{$validated['reset_token']}";
+        if (!Cache::get($resetKey)) {
+            return response()->json([
+                'message' => 'Sesi verifikasi CAPTCHA sudah habis. Silakan ulangi Tahap 1.',
+            ], 422);
+        }
+
+        $user->update([
+            'password' => Hash::make($validated['password']),
+        ]);
+
+        Cache::forget($resetKey);
+
+        return response()->json([
+            'message' => 'Password baru berhasil disimpan.',
         ], 200);
     }
 

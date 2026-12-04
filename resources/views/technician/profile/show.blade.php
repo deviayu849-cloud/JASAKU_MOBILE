@@ -1,114 +1,101 @@
 @extends('layouts.app')
 
-@section('title', 'Profil Saya - Technician')
+@section('title', 'Profil Teknisi')
+@section('page-title', 'Profil Teknisi')
 
 @section('content')
+<div class="container-fluid">
     <div class="page-title">
-        <i class="bi bi-person"></i>
-        <h1>Profil Saya</h1>
+        <div class="page-title-icon"><i class="bi bi-person-badge"></i></div>
+        <div>
+            <h1 class="h3 mb-1">Profil Teknisi</h1>
+            <div class="text-muted">Informasi profil dan ringkasan pekerjaan Anda.</div>
+        </div>
     </div>
 
-    <div class="row">
-        <div class="col-lg-8">
-            <!-- Profile Information -->
-            <div class="card mb-3">
-                <div class="card-header">
-                    <h5 class="mb-0"><i class="bi bi-info-circle"></i> Informasi Profil</h5>
-                </div>
-                <div class="card-body">
-                    <div class="row">
-                        <div class="col-md-6">
-                            <div class="mb-3">
-                                <label class="text-muted small">Nama</label>
-                                <p class="mb-0"><strong>{{ $technician->user->name }}</strong></p>
-                            </div>
-                            <div class="mb-3">
-                                <label class="text-muted small">Email</label>
-                                <p class="mb-0"><strong>{{ $technician->user->email }}</strong></p>
-                            </div>
-                            <div class="mb-3">
-                                <label class="text-muted small">Telepon</label>
-                                <p class="mb-0"><strong>{{ $technician->phone ?? '-' }}</strong></p>
-                            </div>
-                        </div>
-                        <div class="col-md-6">
-                            <div class="mb-3">
-                                <label class="text-muted small">Spesialisasi</label>
-                                <p class="mb-0"><strong>{{ $technician->specialization ?? 'Belum diatur' }}</strong></p>
-                            </div>
-                            <div class="mb-3">
-                                <label class="text-muted small">Pengalaman</label>
-                                <p class="mb-0"><strong>{{ $technician->years_experience ?? 0 }} Tahun</strong></p>
-                            </div>
-                            <div class="mb-3">
-                                <label class="text-muted small">Status</label>
-                                <p class="mb-0">
-                                    <span class="badge @if($technician->status === 'available') bg-success @elseif($technician->status === 'busy') bg-warning @else bg-secondary @endif">
-                                        {{ ucfirst($technician->status) }}
-                                    </span>
-                                </p>
-                            </div>
-                        </div>
-                    </div>
+    @if(session('success'))
+        <div class="alert alert-success">{{ session('success') }}</div>
+    @endif
 
-                    @if($technician->description)
-                        <div class="mt-3 pt-3 border-top">
-                            <label class="text-muted small">Deskripsi</label>
-                            <p class="mb-0">{{ $technician->description }}</p>
+    <div class="row g-4">
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body text-center p-4">
+                    @if($technician->photo)
+                        <img
+                            src="{{ asset('storage/' . $technician->photo) }}"
+                            alt="Foto {{ $technician->user->name }}"
+                            class="rounded-circle mb-3"
+                            width="120"
+                            height="120"
+                            style="object-fit: cover;"
+                        >
+                    @else
+                        <div class="rounded-circle bg-primary-subtle text-primary d-inline-flex align-items-center justify-content-center mb-3" style="width: 120px; height: 120px;">
+                            <i class="bi bi-person-fill display-4"></i>
                         </div>
                     @endif
+                    <h2 class="h4 mb-1">{{ $technician->user->name }}</h2>
+                    <div class="text-muted">{{ $technician->specialization ?: 'Teknisi' }}</div>
+                    <a href="{{ route('technician.profile.edit') }}" class="btn btn-primary mt-3">
+                        <i class="bi bi-pencil me-1"></i> Edit Profil
+                    </a>
                 </div>
-            </div>
-
-            <!-- Edit Button -->
-            <div class="mb-3">
-                <a href="{{ route('technician.profile.edit') }}" class="btn btn-primary">
-                    <i class="bi bi-pencil"></i> Edit Profil
-                </a>
             </div>
         </div>
 
-        <!-- Sidebar Stats -->
-        <div class="col-lg-4">
-            <div class="card mb-3">
-                <div class="card-header">
-                    <h5 class="mb-0"><i class="bi bi-bar-chart"></i> Statistik</h5>
+        <div class="col-lg-8">
+            <div class="row g-3 mb-4">
+                <div class="col-sm-4">
+                    <div class="card border-0 shadow-sm h-100">
+                        <div class="card-body">
+                            <div class="text-muted mb-2">Pekerjaan selesai</div>
+                            <div class="fs-3 fw-bold text-success">{{ $stats['total_completed'] }}</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-sm-4">
+                    <div class="card border-0 shadow-sm h-100">
+                        <div class="card-body">
+                            <div class="text-muted mb-2">Rating rata-rata</div>
+                            <div class="fs-3 fw-bold text-warning">
+                                <i class="bi bi-star-fill"></i> {{ number_format((float) $stats['average_rating'], 1) }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-sm-4">
+                    <div class="card border-0 shadow-sm h-100">
+                        <div class="card-body">
+                            <div class="text-muted mb-2">Jumlah ulasan</div>
+                            <div class="fs-3 fw-bold">{{ $stats['total_reviews'] }}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-transparent">
+                    <h2 class="h5 mb-0">Informasi Profil</h2>
                 </div>
                 <div class="card-body">
-                    <div class="mb-3 pb-3 border-bottom">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <span class="text-muted">Pekerjaan Selesai</span>
-                            <strong class="h5">{{ $stats['total_completed'] }}</strong>
-                        </div>
-                    </div>
-                    <div class="mb-3 pb-3 border-bottom">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <span class="text-muted">Rating Rata-rata</span>
-                            <strong class="h5">
-                                <i class="bi bi-star-fill" style="color: #ffc107;"></i>
-                                {{ number_format($stats['average_rating'], 1) }}/5
-                            </strong>
-                        </div>
-                    </div>
-                    <div>
-                        <div class="d-flex justify-content-between align-items-center">
-                            <span class="text-muted">Total Review</span>
-                            <strong class="h5">{{ $stats['total_reviews'] }}</strong>
-                        </div>
-                    </div>
+                    <dl class="row mb-0">
+                        <dt class="col-sm-4">Nama</dt>
+                        <dd class="col-sm-8">{{ $technician->user->name }}</dd>
+                        <dt class="col-sm-4">Email</dt>
+                        <dd class="col-sm-8">{{ $technician->user->email }}</dd>
+                        <dt class="col-sm-4">Nomor telepon</dt>
+                        <dd class="col-sm-8">{{ $technician->phone ?: '-' }}</dd>
+                        <dt class="col-sm-4">Spesialisasi</dt>
+                        <dd class="col-sm-8">{{ $technician->specialization ?: '-' }}</dd>
+                        <dt class="col-sm-4">Pengalaman</dt>
+                        <dd class="col-sm-8">{{ $technician->years_experience ?? 0 }} tahun</dd>
+                        <dt class="col-sm-4">Tentang</dt>
+                        <dd class="col-sm-8">{{ $technician->description ?: '-' }}</dd>
+                    </dl>
                 </div>
             </div>
-
-            @if($technician->photo)
-                <div class="card">
-                    <div class="card-header">
-                        <h5 class="mb-0"><i class="bi bi-image"></i> Foto Profil</h5>
-                    </div>
-                    <div class="card-body text-center">
-                        <img src="{{ asset('storage/' . $technician->photo) }}" alt="Profil" class="img-fluid rounded" style="max-width: 200px;">
-                    </div>
-                </div>
-            @endif
         </div>
     </div>
+</div>
 @endsection

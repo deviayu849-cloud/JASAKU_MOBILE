@@ -7,19 +7,19 @@ import '../utils/formatters.dart';
 import '../widgets/app_empty_state.dart';
 import 'order_page.dart';
 
-/// Katalog layanan bergaya marketplace: pencarian, filter kategori
-/// (Semua / AC / Gadget / ...), dan grid kartu layanan.
-/// Menekan kartu akan membuka form pemesanan dengan layanan terpilih.
+/// Katalog Layanan Tersedia — diselaraskan dengan tampilan Web JASAKU.
 class ServiceCatalogPage extends StatefulWidget {
   final String initialCategory;
   final VoidCallback? onCreated;
   final Future<List<ServiceItem>> Function()? servicesLoader;
+  final bool embedded;
 
   const ServiceCatalogPage({
     super.key,
     this.initialCategory = 'Semua',
     this.onCreated,
     this.servicesLoader,
+    this.embedded = false,
   });
 
   @override
@@ -33,6 +33,7 @@ class _ServiceCatalogPageState extends State<ServiceCatalogPage> {
   List<ServiceItem> _services = [];
   late String _category;
   String _query = '';
+  String _sortBy = 'latest';
 
   @override
   void initState() {
@@ -70,25 +71,39 @@ class _ServiceCatalogPageState extends State<ServiceCatalogPage> {
     }
   }
 
-  List<String> get _categories {
-    final names = <String>[];
-    for (final s in _services) {
-      if (s.category.isNotEmpty && !names.contains(s.category)) {
-        names.add(s.category);
-      }
-    }
-    return ['Semua', ...names];
-  }
-
   List<ServiceItem> get _filtered {
     final q = _query.trim().toLowerCase();
-    return _services.where((s) {
-      final matchCategory = _category == 'Semua' || s.category == _category;
+    final list = _services.where((s) {
+      final matchCategory = _category == 'Semua' ||
+          s.category.toLowerCase() == _category.toLowerCase();
       final matchQuery = q.isEmpty ||
           s.name.toLowerCase().contains(q) ||
           s.description.toLowerCase().contains(q);
       return matchCategory && matchQuery;
     }).toList();
+
+    switch (_sortBy) {
+      case 'price_asc':
+        list.sort((a, b) => a.price.compareTo(b.price));
+        break;
+      case 'price_desc':
+        list.sort((a, b) => b.price.compareTo(a.price));
+        break;
+      case 'name_asc':
+        list.sort((a, b) => a.name.compareTo(b.name));
+        break;
+      default:
+        // Terbaru (default order from backend / id desc)
+        list.sort((a, b) => b.id.compareTo(a.id));
+        break;
+    }
+    return list;
+  }
+
+  String get _sectionTitle {
+    if (_category == 'AC') return 'Semua Jasa AC';
+    if (_category == 'Gadget') return 'Semua Jasa Gadget';
+    return 'Semua Layanan';
   }
 
   IconData _iconFor(ServiceItem s) {
@@ -102,142 +117,372 @@ class _ServiceCatalogPageState extends State<ServiceCatalogPage> {
     return Icons.build_rounded;
   }
 
-  IconData _categoryIcon(String category) {
-    return switch (category) {
-      'Semua' => Icons.grid_view_rounded,
-      'AC' => Icons.ac_unit_rounded,
-      'Gadget' => Icons.smartphone_rounded,
-      _ => Icons.build_rounded,
-    };
-  }
-
   Color _accent(ServiceItem s) =>
-      s.category == 'Gadget' ? AppColors.success : AppColors.primary;
+      s.category == 'Gadget' ? const Color(0xFF8B5CF6) : AppColors.primary;
 
-  Color _accentLight(ServiceItem s) =>
-      s.category == 'Gadget' ? AppColors.successLight : AppColors.primaryLight;
-
-  Future<void> _order(ServiceItem service) async {
+  Future<void> _order({ServiceItem? service}) async {
     final created = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (routeContext) => Scaffold(
-          backgroundColor: AppColors.background,
-          appBar: AppBar(title: const Text('Pesan Layanan')),
+          backgroundColor: AppColors.bg(routeContext),
+          appBar: AppBar(
+            titleSpacing: 0,
+            title: const JasakuBrandLogo(),
+            actions: const [ThemeToggleButton(), SizedBox(width: 8)],
+          ),
           body: OrderPage(
-            initialServiceId: service.id,
+            initialServiceId: service?.id,
             onCreated: () => Navigator.of(routeContext).pop(true),
           ),
         ),
       ),
     );
     if (created == true && mounted) {
-      Navigator.of(context).pop();
+      if (!widget.embedded) {
+        Navigator.of(context).pop();
+      }
       widget.onCreated?.call();
     }
   }
 
+  void _resetFilters() {
+    _searchController.clear();
+    setState(() {
+      _category = 'Semua';
+      _query = '';
+      _sortBy = 'latest';
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Katalog Layanan')),
-      body: Column(
+    final body = RefreshIndicator(
+      onRefresh: _load,
+      color: AppColors.primary,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: TextField(
-              controller: _searchController,
-              onChanged: (v) => setState(() => _query = v),
-              decoration: InputDecoration(
-                hintText: 'Cari layanan AC atau gadget',
-                prefixIcon: const Icon(Icons.search_rounded),
-                suffixIcon: _query.isEmpty
-                    ? null
-                    : IconButton(
-                        icon: const Icon(Icons.close_rounded),
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _query = '');
-                        },
+          // 1. HEADER: Layanan Tersedia + Pesan Sekarang
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Layanan Tersedia',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.4,
+                        color: AppColors.textPrimaryOf(context),
                       ),
-                filled: true,
-                fillColor: AppColors.surface,
-                contentPadding: const EdgeInsets.symmetric(vertical: 0),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
-                  borderSide: const BorderSide(color: AppColors.border),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.pill),
-                  borderSide: const BorderSide(color: AppColors.border),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Jelajahi dan pilih layanan yang sesuai kebutuhan Anda',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.textSecondaryOf(context),
+                      ),
+                    ),
+                  ],
                 ),
               ),
+              const SizedBox(width: 10),
+              ElevatedButton(
+                onPressed: () => _order(),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(0, 38),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                child: const Text(
+                  'Pesan Sekarang',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Divider(height: 1, color: AppColors.borderOf(context)),
+          const SizedBox(height: 16),
+
+          // 2. KARTU KATEGORI (Jasa AC & Jasa Gadget)
+          _categorySelectorCard(
+            categoryKey: 'AC',
+            title: 'Jasa AC',
+            subtitle: 'Lihat semua layanan AC',
+            icon: Icons.ac_unit_rounded,
+            gradientColors: const [Color(0xFF2563EB), Color(0xFF60A5FA)],
+          ),
+          const SizedBox(height: 10),
+          _categorySelectorCard(
+            categoryKey: 'Gadget',
+            title: 'Jasa Gadget',
+            subtitle: 'Lihat semua layanan gadget',
+            icon: Icons.smartphone_rounded,
+            gradientColors: const [Color(0xFF7C3AED), Color(0xFFA78BFA)],
+          ),
+          const SizedBox(height: 16),
+
+          // 3. FILTER & PENCARIAN
+          _filterBarCard(context),
+          const SizedBox(height: 20),
+
+          // 4. JUDUL SECTION (Semua Jasa AC / Semua Jasa Gadget / Semua Layanan)
+          Text(
+            _sectionTitle,
+            style: TextStyle(
+              fontSize: 16.5,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimaryOf(context),
             ),
           ),
-          if (!_isLoading && _error == null) _buildCategoryTiles(),
-          Expanded(child: _buildBody()),
+          const SizedBox(height: 12),
+
+          // 5. DAFTAR LAYANAN
+          _buildServiceList(),
         ],
       ),
     );
+
+    if (widget.embedded) {
+      return Container(
+        color: AppColors.bg(context),
+        child: body,
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: AppColors.bg(context),
+      appBar: AppBar(
+        titleSpacing: 0,
+        title: const JasakuBrandLogo(),
+        actions: const [ThemeToggleButton(), SizedBox(width: 8)],
+      ),
+      body: body,
+    );
   }
 
-  Widget _buildCategoryTiles() {
-    return SizedBox(
-      height: 76,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        itemCount: _categories.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          final name = _categories[index];
-          final selected = name == _category;
-          return InkWell(
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            onTap: () => setState(() => _category = name),
-            child: Container(
-              width: 84,
+  Widget _categorySelectorCard({
+    required String categoryKey,
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required List<Color> gradientColors,
+  }) {
+    final isSelected = _category.toLowerCase() == categoryKey.toLowerCase();
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: () => setState(() => _category = categoryKey),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? AppColors.primary.withValues(alpha: 0.08)
+              : AppColors.cardOf(context),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: isSelected
+                ? AppColors.brandBlue(context)
+                : AppColors.borderOf(context),
+            width: isSelected ? 1.5 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
               decoration: BoxDecoration(
-                color: selected ? AppColors.primaryLight : AppColors.surface,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                border: Border.all(
-                  color: selected ? AppColors.primary : AppColors.border,
-                  width: selected ? 1.5 : 1,
+                gradient: LinearGradient(
+                  colors: gradientColors,
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
+                borderRadius: BorderRadius.circular(12),
               ),
+              child: Icon(icon, color: Colors.white, size: 22),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
               child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(
-                    _categoryIcon(name),
-                    size: 22,
-                    color: selected
-                        ? AppColors.primary
-                        : AppColors.textSecondary,
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimaryOf(context),
+                    ),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    name,
+                    subtitle,
                     style: TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: selected
-                          ? AppColors.primary
-                          : AppColors.textSecondary,
+                      color: AppColors.textSecondaryOf(context),
                     ),
                   ),
                 ],
               ),
             ),
-          );
-        },
+            Icon(
+              Icons.chevron_right_rounded,
+              color: isSelected
+                  ? AppColors.brandBlue(context)
+                  : AppColors.textMutedOf(context),
+              size: 20,
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildBody() {
+  Widget _filterBarCard(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.cardOf(context),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.borderOf(context)),
+      ),
+      child: Column(
+        children: [
+          TextField(
+            controller: _searchController,
+            onChanged: (v) => setState(() => _query = v),
+            style: TextStyle(
+              fontSize: 13.5,
+              color: AppColors.textPrimaryOf(context),
+            ),
+            decoration: InputDecoration(
+              hintText: 'Cari layanan...',
+              hintStyle: TextStyle(
+                fontSize: 13.5,
+                color: AppColors.textMutedOf(context),
+              ),
+              prefixIcon: Icon(
+                Icons.search_rounded,
+                size: 20,
+                color: AppColors.textMutedOf(context),
+              ),
+              suffixIcon: _query.isEmpty
+                  ? null
+                  : IconButton(
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() => _query = '');
+                      },
+                    ),
+              filled: true,
+              fillColor: AppColors.surfaceOf(context),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide(color: AppColors.borderOf(context)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide(color: AppColors.borderOf(context)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide(color: AppColors.brandBlue(context)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                flex: 3,
+                child: Container(
+                  height: 40,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceOf(context),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.borderOf(context)),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      value: _sortBy,
+                      isExpanded: true,
+                      dropdownColor: AppColors.cardOf(context),
+                      icon: Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: AppColors.textSecondaryOf(context),
+                      ),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textPrimaryOf(context),
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                            value: 'latest', child: Text('Terbaru')),
+                        DropdownMenuItem(
+                            value: 'price_asc', child: Text('Harga Terendah')),
+                        DropdownMenuItem(
+                            value: 'price_desc',
+                            child: Text('Harga Tertinggi')),
+                        DropdownMenuItem(
+                            value: 'name_asc', child: Text('Nama A-Z')),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) setState(() => _sortBy = v);
+                      },
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: OutlinedButton.icon(
+                  onPressed: _resetFilters,
+                  icon: const Icon(Icons.cancel_outlined, size: 16),
+                  label: const Text(
+                    'Hapus Filter',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12.5),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    foregroundColor: AppColors.textSecondaryOf(context),
+                    side: BorderSide(color: AppColors.borderOf(context)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildServiceList() {
     if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 48),
+        child: Center(child: CircularProgressIndicator()),
+      );
     }
     if (_error != null) {
       return AppEmptyState(
@@ -256,94 +501,132 @@ class _ServiceCatalogPageState extends State<ServiceCatalogPage> {
         description: 'Coba kata kunci lain atau pilih kategori yang berbeda.',
       );
     }
-    return RefreshIndicator(
-      onRefresh: _load,
-      color: AppColors.primary,
-      child: GridView.builder(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          mainAxisExtent: 200,
-        ),
-        itemCount: items.length,
-        itemBuilder: (context, index) => _serviceCard(items[index]),
-      ),
+    return Column(
+      children: items
+          .map((service) => Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _serviceCard(service),
+              ))
+          .toList(),
     );
   }
 
   Widget _serviceCard(ServiceItem service) {
+    final accent = _accent(service);
     return InkWell(
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      onTap: () => _order(service),
+      borderRadius: BorderRadius.circular(14),
+      onTap: () => _order(service: service),
       child: Container(
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(color: AppColors.border),
+          color: AppColors.cardOf(context),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.borderOf(context)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Header visual area (selaras kartu layanan Web)
             Container(
-              height: 84,
+              height: 110,
               width: double.infinity,
-              color: _accentLight(service),
-              child: Icon(_iconFor(service), size: 36, color: _accent(service)),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceOf(context),
+                border: Border(
+                  bottom: BorderSide(color: AppColors.borderOf(context)),
+                ),
+              ),
+              child: Center(
+                child: Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Icon(_iconFor(service), size: 30, color: accent),
+                ),
+              ),
             ),
             Padding(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     service.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
-                      height: 1.3,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    formatRupiah(service.price),
-                    style: const TextStyle(
-                      fontSize: 14,
+                    style: TextStyle(
+                      fontSize: 16,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.primary,
+                      color: AppColors.textPrimaryOf(context),
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  if (service.description.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      service.description,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        height: 1.4,
+                        color: AppColors.textSecondaryOf(context),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 14),
                   Row(
                     children: [
-                      const Icon(Icons.schedule_rounded,
-                          size: 12, color: AppColors.textMuted),
-                      const SizedBox(width: 3),
                       Expanded(
-                        child: Text(
-                          '${service.durationMinutes} menit',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: AppColors.textMuted,
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              formatRupiah(service.price),
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.brandBlue(context),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Row(
+                              children: [
+                                Icon(
+                                  Icons.schedule_rounded,
+                                  size: 13,
+                                  color: AppColors.textMutedOf(context),
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '${service.durationMinutes} menit',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textMutedOf(context),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
                       ),
-                      if (service.category.isNotEmpty)
-                        Text(
-                          service.category,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: _accent(service),
+                      ElevatedButton(
+                        onPressed: () => _order(service: service),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(0, 36),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
                           ),
                         ),
+                        child: const Text(
+                          'Pesan',
+                          style: TextStyle(
+                              fontSize: 12.5, fontWeight: FontWeight.w600),
+                        ),
+                      ),
                     ],
                   ),
                 ],

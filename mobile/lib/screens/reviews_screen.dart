@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
+
 import '../config/app_theme.dart';
-import '../widgets/app_empty_state.dart';
+import '../utils/formatters.dart';
 
 class ReviewsScreen extends StatelessWidget {
-  // Data dummy atau bisa disesuaikan dengan data real dari API review Anda
   final double averageRating;
   final int totalReviews;
   final String customerSatisfaction;
-  final Map<int, int> ratingBreakdown; // Contoh: {5: 0, 4: 0, 3: 0, 2: 0, 1: 0}
+  final Map<int, int> ratingBreakdown;
   final List<dynamic> reviewsList;
 
   const ReviewsScreen({
@@ -19,123 +19,163 @@ class ReviewsScreen extends StatelessWidget {
     this.reviewsList = const [],
   });
 
+  String _formatCreatedAt(dynamic raw) {
+    if (raw == null) return '-';
+    final s = raw.toString().trim();
+    if (s.isEmpty) return '-';
+    final dt = DateTime.tryParse(s);
+    if (dt != null) return formatDate(dt);
+    return s;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
+
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.bg(context),
       appBar: AppBar(
-        title: const Text('Rating & Review'),
+        titleSpacing: 0,
+        title: const JasakuBrandLogo(),
+        actions: const [ThemeToggleButton(), SizedBox(width: 8)],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // --- 3 KARTU RINGKASAN ATAS ---
+          // 1. HEADER: Rating & Review (persis Web)
           Row(
             children: [
-              // 1. Kartu Rating Rata-rata
+              const Icon(Icons.star_outline_rounded,
+                  color: AppColors.blue400, size: 24),
+              const SizedBox(width: 10),
+              Text(
+                'Rating & Review',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.4,
+                  color: AppColors.textPrimaryOf(context),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          // 2. KARTU RATING RATA-RATA (5 Bintang Besar)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
+            decoration: BoxDecoration(
+              color: AppColors.cardOf(context),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.borderOf(context)),
+            ),
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(5, (index) {
+                    final filled = index < averageRating.round();
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      child: Icon(
+                        filled ? Icons.star_rounded : Icons.star_outline_rounded,
+                        size: 36,
+                        color: const Color(0xFFFACC15),
+                      ),
+                    );
+                  }),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  '${averageRating.toStringAsFixed(1)}/5.0',
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimaryOf(context),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Rating Rata-rata',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.textSecondaryOf(context),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          // 3. ROW: TOTAL REVIEW + KEPUASAN PELANGGAN
+          Row(
+            children: [
               Expanded(
-                flex: 4,
                 child: Container(
-                  padding: const EdgeInsets.all(14),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFE5E7EB)),
+                    color: AppColors.cardOf(context),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppColors.borderOf(context)),
                   ),
                   child: Column(
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: List.generate(
-                          5,
-                              (index) => Icon(
-                            index < averageRating.floor()
-                                ? Icons.star
-                                : Icons.star_border_rounded,
-                            size: 16,
-                            color: Colors.amber,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
                       Text(
-                        '${averageRating.toStringAsFixed(1)}/5.0',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.textPrimary,
+                        '$totalReviews',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimaryOf(context),
                         ),
                       ),
-                      const SizedBox(height: 2),
-                      const Text(
-                        'Rating Rata-rata',
-                        style: TextStyle(fontSize: 11, color: Colors.grey),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Total Review',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondaryOf(context),
+                        ),
                       ),
                     ],
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-
-              // 2. Kartu Total Review
+              const SizedBox(width: 10),
               Expanded(
-                flex: 3,
                 child: Container(
-                  padding: const EdgeInsets.all(14),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFE5E7EB)),
+                    color: AppColors.cardOf(context),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppColors.borderOf(context)),
                   ),
                   child: Column(
                     children: [
-                      Text(
-                        totalReviews.toString(),
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.textPrimary,
-                        ),
+                      const Icon(
+                        Icons.thumb_up_outlined,
+                        color: AppColors.success,
+                        size: 22,
                       ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        'Total Review',
-                        style: TextStyle(fontSize: 11, color: Colors.grey),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Kepuasan Pelanggan',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.textSecondaryOf(context),
+                        ),
                         textAlign: TextAlign.center,
                       ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-
-              // 3. Kartu Kepuasan Pelanggan
-              Expanded(
-                flex: 3,
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFE5E7EB)),
-                  ),
-                  child: Column(
-                    children: [
-                      const Icon(Icons.thumb_up_alt_outlined,
-                          size: 20, color: Colors.green),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 2),
                       Text(
                         customerSatisfaction,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.textPrimary,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimaryOf(context),
                         ),
-                      ),
-                      const SizedBox(height: 2),
-                      const Text(
-                        'Kepuasan',
-                        style: TextStyle(fontSize: 11, color: Colors.grey),
                         textAlign: TextAlign.center,
                       ),
                     ],
@@ -144,207 +184,254 @@ class ReviewsScreen extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
 
-          // --- SECTION BREAKDOWN RATING ---
-          Card(
-            elevation: 0,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-              side: const BorderSide(color: Color(0xFFE5E7EB)),
+          // 4. CARD BREAKDOWN RATING (persis Web)
+          Container(
+            decoration: BoxDecoration(
+              color: AppColors.cardOf(context),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.borderOf(context)),
             ),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  child: Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryLight,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: const Icon(Icons.bar_chart_rounded,
-                            size: 16, color: AppColors.primary),
-                      ),
+                      const Icon(Icons.show_chart_rounded,
+                          size: 18, color: AppColors.blue400),
                       const SizedBox(width: 8),
-                      const Text(
+                      Text(
                         'Breakdown Rating',
                         style: TextStyle(
                           fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimaryOf(context),
                         ),
                       ),
                     ],
                   ),
-                  const Divider(height: 24),
-                  // Baris Bintang 5 & 4
-                  Row(
+                ),
+                Divider(height: 1, color: AppColors.borderOf(context)),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
                     children: [
-                      Expanded(
-                        child: _breakdownBar(
-                            '5 Star', ratingBreakdown[5] ?? 0, totalReviews),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: _breakdownBar(
-                            '4 Star', ratingBreakdown[4] ?? 0, totalReviews),
-                      ),
+                      for (var star = 5; star >= 1; star--) ...[
+                        _breakdownRow(
+                          context,
+                          star: star,
+                          count: ratingBreakdown[star] ?? 0,
+                          isDark: isDark,
+                        ),
+                        if (star > 1) const SizedBox(height: 12),
+                      ],
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  // Baris Bintang 3 & 2
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _breakdownBar(
-                            '3 Star', ratingBreakdown[3] ?? 0, totalReviews),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: _breakdownBar(
-                            '2 Star', ratingBreakdown[2] ?? 0, totalReviews),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  // Baris Bintang 1
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _breakdownBar(
-                            '1 Star', ratingBreakdown[1] ?? 0, totalReviews),
-                      ),
-                      const Expanded(child: SizedBox()), // Spacer seimbang
-                    ],
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
 
-          // --- SECTION ULASAN PELANGGAN ---
-          const Row(
-            children: [
-              Icon(Icons.chat_bubble_outline_rounded,
-                  size: 18, color: AppColors.primary),
-              SizedBox(width: 8),
-              Text(
-                'Ulasan Pelanggan',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
+          // 5. CARD ULASAN PELANGGAN (persis Web)
+          Container(
+            decoration: BoxDecoration(
+              color: AppColors.cardOf(context),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.borderOf(context)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.chat_bubble_outline_rounded,
+                          size: 18, color: AppColors.blue400),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Ulasan Pelanggan',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimaryOf(context),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+                Divider(height: 1, color: AppColors.borderOf(context)),
+                if (reviewsList.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 20, vertical: 32),
+                    child: Center(
+                      child: Text(
+                        'Belum ada ulasan dari pelanggan.',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          color: AppColors.textSecondaryOf(context),
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  Column(
+                    children: [
+                      for (var i = 0; i < reviewsList.length; i++) ...[
+                        _reviewRow(context, reviewsList[i]),
+                        if (i < reviewsList.length - 1)
+                          Divider(
+                              height: 1, color: AppColors.borderOf(context)),
+                      ],
+                    ],
+                  ),
+              ],
+            ),
           ),
-          const SizedBox(height: 12),
-
-          if (reviewsList.isEmpty)
-            const AppEmptyState(
-              icon: Icons.rate_review_outlined,
-              title: 'Belum Ada Ulasan',
-              description:
-              'Ulasan dari pelanggan yang telah menggunakan jasa Anda akan tampil di sini.',
-            )
-          else
-            ...reviewsList.map((review) => _reviewCard(review)),
+          const SizedBox(height: 24),
         ],
       ),
     );
   }
 
-  // Widget untuk Progress Bar Breakdown Rating
-  Widget _breakdownBar(String label, int count, int total) {
-    double percentage = total > 0 ? count / total : 0.0;
-
+  Widget _breakdownRow(
+    BuildContext context, {
+    required int star,
+    required int count,
+    required bool isDark,
+  }) {
+    final ratio = totalReviews > 0 ? (count / totalReviews).clamp(0.0, 1.0) : 0.0;
     return Row(
       children: [
         SizedBox(
-          width: 50,
+          width: 48,
           child: Text(
-            label,
-            style: const TextStyle(fontSize: 12, color: Colors.grey),
+            '$star Star',
+            style: TextStyle(
+              fontSize: 12.5,
+              color: AppColors.textSecondaryOf(context),
+            ),
           ),
         ),
+        const SizedBox(width: 8),
         Expanded(
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(6),
             child: LinearProgressIndicator(
-              value: percentage,
-              backgroundColor: const Color(0xFFE5E7EB),
-              valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
-              minHeight: 8,
+              value: ratio,
+              minHeight: 12,
+              backgroundColor: isDark
+                  ? const Color(0xFF334155)
+                  : const Color(0xFFE2E8F0),
+              valueColor: AlwaysStoppedAnimation<Color>(
+                isDark
+                    ? const Color(0xFFB48A2C)
+                    : const Color(0xFFF59E0B),
+              ),
             ),
           ),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 12),
         SizedBox(
-          width: 20,
+          width: 24,
           child: Text(
-            count.toString(),
-            style: const TextStyle(
+            '$count',
+            textAlign: TextAlign.right,
+            style: TextStyle(
               fontSize: 13,
-              fontWeight: FontWeight.bold,
-              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimaryOf(context),
             ),
-            textAlign: TextAlign.end,
           ),
         ),
       ],
     );
   }
 
-  // Widget Kartu Ulasan Satuan
-  Widget _reviewCard(dynamic review) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: const BorderSide(color: Color(0xFFE5E7EB)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  review['customer_name'] ?? 'Pelanggan',
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                Row(
-                  children: List.generate(
-                    5,
-                        (index) => Icon(
-                      index < (review['rating'] ?? 0)
-                          ? Icons.star
-                          : Icons.star_border_rounded,
-                      size: 14,
-                      color: Colors.amber,
+  Widget _reviewRow(BuildContext context, dynamic raw) {
+    final item = raw is Map ? raw : <String, dynamic>{};
+    final customerName = item['customer_name']?.toString() ?? 'Pelanggan';
+    final serviceName = item['service_name']?.toString() ?? '';
+    final rating = (int.tryParse('${item['rating'] ?? 5}') ?? 5).clamp(1, 5);
+    final comment = item['review']?.toString() ?? '';
+    final createdAt = _formatCreatedAt(item['created_at']);
+
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      customerName,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimaryOf(context),
+                      ),
                     ),
+                    const SizedBox(height: 2),
+                    Text(
+                      createdAt,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.textMutedOf(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: List.generate(
+                  5,
+                  (idx) => Icon(
+                    idx < rating
+                        ? Icons.star_rounded
+                        : Icons.star_outline_rounded,
+                    size: 16,
+                    color: const Color(0xFFFACC15),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
+          ),
+          if (serviceName.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(
-              review['comment'] ?? 'Tidak ada komentar.',
-              style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              serviceName,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.brandBlue(context),
+              ),
             ),
           ],
-        ),
+          if (comment.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              comment,
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.4,
+                color: AppColors.textSecondaryOf(context),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

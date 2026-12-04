@@ -70,6 +70,48 @@
                 </div>
             </div>
 
+            @if($booking->status === 'completed' && $booking->technician)
+                <div class="card mb-3">
+                    <div class="card-header">
+                        <h5 class="mb-0"><i class="bi bi-star"></i> Rating Teknisi</h5>
+                    </div>
+                    <div class="card-body">
+                        @if($booking->rating)
+                            <div class="mb-2">
+                                <span class="text-warning fs-5">{{ str_repeat('★', $booking->rating->rating) }}</span>
+                                <span class="text-muted">({{ $booking->rating->rating }}/5)</span>
+                            </div>
+                            <p class="mb-0">{{ $booking->rating->review ?: 'Tidak ada ulasan tertulis.' }}</p>
+                        @else
+                            <p class="text-muted">Layanan sudah selesai. Bagaimana pengalaman Anda dengan {{ $booking->technician->name }}?</p>
+                            <form action="{{ route('customer.ratings.store', $booking) }}" method="POST">
+                                @csrf
+                                <div class="mb-3">
+                                    <label for="rating" class="form-label">Beri rating</label>
+                                    <select id="rating" name="rating" class="form-select" required>
+                                        <option value="">Pilih rating</option>
+                                        <option value="5" @selected(old('rating') == 5)>5 - Sangat puas</option>
+                                        <option value="4" @selected(old('rating') == 4)>4 - Puas</option>
+                                        <option value="3" @selected(old('rating') == 3)>3 - Cukup</option>
+                                        <option value="2" @selected(old('rating') == 2)>2 - Kurang puas</option>
+                                        <option value="1" @selected(old('rating') == 1)>1 - Tidak puas</option>
+                                    </select>
+                                    @error('rating')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+                                </div>
+                                <div class="mb-3">
+                                    <label for="review" class="form-label">Ulasan (opsional)</label>
+                                    <textarea id="review" name="review" class="form-control" rows="3" maxlength="1000">{{ old('review') }}</textarea>
+                                    @error('review')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+                                </div>
+                                <button type="submit" class="btn btn-warning">
+                                    <i class="bi bi-star-fill me-1"></i> Kirim Rating
+                                </button>
+                            </form>
+                        @endif
+                    </div>
+                </div>
+            @endif
+
             <!-- Notes -->
             @if($booking->notes)
                 <div class="card mb-3">
@@ -84,6 +126,9 @@
 
             <!-- Invoice -->
             @if($booking->invoice)
+                @php
+                    $bookingPendingPayment = $booking->invoice->payments()->pending()->latest('id')->first();
+                @endphp
                 <div class="card">
                     <div class="card-header">
                         <h5 class="mb-0"><i class="bi bi-receipt"></i> Invoice</h5>
@@ -97,9 +142,15 @@
                                 </p>
                                 <p class="mb-2">
                                     <strong>Status Pembayaran:</strong><br>
-                                    <span class="badge @if($booking->invoice->status === 'paid') bg-success @elseif($booking->invoice->status === 'overdue') bg-danger @else bg-warning @endif">
-                                        {{ ucfirst($booking->invoice->status) }}
-                                    </span>
+                                    @if($booking->invoice->status === 'paid')
+                                        <span class="badge bg-success">Lunas</span>
+                                    @elseif($bookingPendingPayment)
+                                        <span class="badge bg-info text-dark">Menunggu Verifikasi Admin</span>
+                                    @elseif($booking->invoice->status === 'overdue')
+                                        <span class="badge bg-danger">Jatuh Tempo</span>
+                                    @else
+                                        <span class="badge bg-warning text-dark">Belum Dibayar</span>
+                                    @endif
                                 </p>
                             </div>
                             <div class="col-md-6">
@@ -107,7 +158,18 @@
                                     <strong>Total:</strong><br>
                                     Rp {{ number_format($booking->invoice->total, 0, ',', '.') }}
                                 </p>
-                                <p class="mb-0">
+                                <p class="mb-0 d-flex flex-wrap gap-2">
+                                    @if($booking->invoice->status !== 'paid')
+                                        @if($bookingPendingPayment)
+                                            <a href="{{ route('customer.payment.progress', $bookingPendingPayment) }}" class="btn btn-sm btn-info text-dark">
+                                                <i class="bi bi-hourglass-split"></i> Menunggu Verifikasi
+                                            </a>
+                                        @else
+                                            <a href="{{ route('customer.payment.checkout', $booking->invoice) }}" class="btn btn-sm btn-success">
+                                                <i class="bi bi-qr-code-scan"></i> Bayar Sekarang
+                                            </a>
+                                        @endif
+                                    @endif
                                     <a href="{{ route('customer.invoice.show', $booking->invoice) }}" class="btn btn-sm btn-primary">
                                         <i class="bi bi-eye"></i> Lihat Invoice
                                     </a>
@@ -163,11 +225,11 @@
 
                     <style>
                         .timeline { position: relative; padding-left: 30px; }
-                        .timeline::before { content: ''; position: absolute; left: 4px; top: 0; bottom: 0; width: 2px; background: #dee2e6; }
+                        .timeline::before { content: ''; position: absolute; left: 4px; top: 0; bottom: 0; width: 2px; background: var(--border); }
                         .timeline-item { margin-bottom: 20px; position: relative; }
-                        .timeline-item.complete::before { background: #28a745; }
-                        .timeline-marker { position: absolute; left: -32px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: #dee2e6; border: 2px solid white; }
-                        .timeline-item.complete .timeline-marker { background: #28a745; }
+                        .timeline-item.complete::before { background: var(--success); }
+                        .timeline-marker { position: absolute; left: -32px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--border); border: 2px solid var(--bg-card); }
+                        .timeline-item.complete .timeline-marker { background: var(--success); border-color: var(--bg-card); }
                     </style>
                 </div>
             </div>
@@ -194,9 +256,15 @@
                     @endif
 
                     @if($booking->invoice && $booking->invoice->status !== 'paid')
-                        <a href="{{ route('customer.payment.form', $booking->invoice) }}" class="btn btn-success btn-sm">
-                            <i class="bi bi-credit-card"></i> Bayar Invoice
-                        </a>
+                        @if(!empty($bookingPendingPayment))
+                            <a href="{{ route('customer.payment.progress', $bookingPendingPayment) }}" class="btn btn-info text-dark btn-sm">
+                                <i class="bi bi-hourglass-split"></i> Status Pembayaran
+                            </a>
+                        @else
+                            <a href="{{ route('customer.payment.checkout', $booking->invoice) }}" class="btn btn-success btn-sm">
+                                <i class="bi bi-credit-card"></i> Bayar Invoice
+                            </a>
+                        @endif
                     @endif
 
                     <a href="{{ route('customer.bookings.index') }}" class="btn btn-secondary btn-sm">

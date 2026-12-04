@@ -268,9 +268,18 @@
                     </div>
 
                     @if(auth()->user()->role === 'customer')
-                    <a href="{{ route('customer.payment.form', $invoice) }}" class="btn btn-success w-100 mt-3">
-                        <i class="bi bi-credit-card"></i> Bayar Sekarang
-                    </a>
+                        @php
+                            $invoicePendingPayment = $invoice->payments()->pending()->latest('id')->first();
+                        @endphp
+                        @if($invoicePendingPayment)
+                            <a href="{{ route('customer.payment.progress', $invoicePendingPayment) }}" class="btn btn-info text-dark w-100 mt-3">
+                                <i class="bi bi-hourglass-split"></i> Menunggu Verifikasi Admin
+                            </a>
+                        @else
+                            <a href="{{ route('customer.payment.checkout', $invoice) }}" class="btn btn-success w-100 mt-3">
+                                <i class="bi bi-credit-card"></i> Bayar Sekarang
+                            </a>
+                        @endif
                     @endif
                 </div>
             </div>
