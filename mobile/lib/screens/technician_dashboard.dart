@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../config/app_config.dart';
@@ -5,6 +7,7 @@ import '../config/app_theme.dart';
 import '../models/booking.dart';
 import '../models/user.dart';
 import '../services/api_service.dart';
+import '../services/notification_service.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_empty_state.dart';
 import '../widgets/app_status_badge.dart';
@@ -38,6 +41,7 @@ class _TechnicianDashboardState extends State<TechnicianDashboard> {
   late User _user;
   List<Booking> _bookings = [];
   bool _isLoading = true;
+  StreamSubscription<dynamic>? _notifSub;
 
   String _translateStatus(String status) {
     final lower = status.toLowerCase().trim();
@@ -62,9 +66,19 @@ class _TechnicianDashboardState extends State<TechnicianDashboard> {
     // Inisialisasi user dari data login
     _user = widget.initialUser;
 
-    // Ambil data terbaru dari server
+    // Ambil data terbaru dari server & pastikan FCM token tersinkron
     _loadData();
     _loadNotificationCount();
+    NotificationService.syncFcmToken();
+    _notifSub = NotificationService.onNotificationReceived.listen((_) {
+      _loadNotificationCount();
+    });
+  }
+
+  @override
+  void dispose() {
+    _notifSub?.cancel();
+    super.dispose();
   }
 
 

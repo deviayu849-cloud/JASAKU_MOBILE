@@ -199,16 +199,24 @@ class BookingController extends Controller
             'rating',
         ]);
 
-        // Notify customer that the booking was created.
-        // Use NotificationService to create DB entry and send push
-        NotificationService::sendToCustomer($user, 'Booking Berhasil', 'Booking layanan berhasil dibuat.', 'booking');
+        // Notify customer (In-App + FCM Push via NotificationService — single clean delivery)
+        NotificationService::sendToUser(
+            $user,
+            'Booking Berhasil',
+            "Booking layanan {$service->name} (#{$booking->id}) berhasil dibuat.",
+            'booking'
+        );
 
-        // Kirim push notification ke pelanggan.
-$this->sendPushNotification(
-    $user,
-    'Booking Berhasil',
-    'Booking layanan berhasil dibuat.'
-);
+        // Notify admins (In-App + FCM Push)
+        $adminCustomerName = $customer->name ?? $user->name ?? 'Pelanggan';
+        User::where('role', 'admin')->each(function (User $admin) use ($adminCustomerName, $service, $booking) {
+            NotificationService::sendToUser(
+                $admin,
+                "Booking Baru #{$booking->id}",
+                "{$adminCustomerName} memesan layanan {$service->name}.",
+                'booking'
+            );
+        });
 
         // Notify the assigned technician, if any.
         if ($booking->technician_id) {

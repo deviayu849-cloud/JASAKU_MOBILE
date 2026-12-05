@@ -7,6 +7,7 @@ use App\Models\Payment;
 use App\Models\TaxRemittance;
 use App\Models\User;
 use App\Notifications\TaxRemittanceNotification;
+use App\Services\NotificationService;
 use App\Services\Payment\PaymentGatewayService;
 use App\Services\Payment\MidtransService;
 use Illuminate\Http\Request;
@@ -297,10 +298,40 @@ class PaymentController extends Controller
                 $techUser = $remittance->technician?->user
                     ?? User::where('email', $remittance->technician?->email)->first();
                 if ($techUser) {
-                    $techUser->notify(new TaxRemittanceNotification($remittance, 'created'));
+                    $taxNotif = new TaxRemittanceNotification($remittance, 'created');
+                    $techUser->notify($taxNotif);
+                    $taxPayload = $taxNotif->toArray($techUser);
+                    if (!empty($taxPayload['title']) && !empty($taxPayload['message'])) {
+                        NotificationService::sendToUser(
+                            $techUser,
+                            (string) $taxPayload['title'],
+                            (string) $taxPayload['message'],
+                            'tax_remittance'
+                        );
+                    }
                 }
             }
         }
+
+        // Kirim notifikasi In-App + Push FCM Mobile ke Customer & Admin
+        $formattedAmount = 'Rp ' . number_format((float) $payment->amount, 0, ',', '.');
+        $customerUser = Auth::user();
+        if ($customerUser) {
+            NotificationService::sendToUser(
+                $customerUser,
+                'Pembayaran Berhasil',
+                "Pembayaran {$formattedAmount} untuk invoice {$invoice->invoice_number} berhasil tercatat Lunas.",
+                'payment'
+            );
+        }
+        User::where('role', 'admin')->each(function (User $admin) use ($customerUser, $invoice, $formattedAmount) {
+            NotificationService::sendToUser(
+                $admin,
+                'Pembayaran Lunas Masuk',
+                ($customerUser?->name ?? 'Pelanggan') . " telah membayar {$formattedAmount} untuk invoice {$invoice->invoice_number}.",
+                'payment'
+            );
+        });
 
         $successMessage = '✓ Pembayaran sebesar Rp ' . number_format((float) $payment->amount, 0, ',', '.') . ' berhasil dicatat dengan bukti foto! Invoice sekarang berstatus Lunas.';
 

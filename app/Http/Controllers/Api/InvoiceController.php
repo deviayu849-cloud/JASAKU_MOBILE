@@ -10,6 +10,7 @@ use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\TaxRemittance;
 use App\Models\Technician;
+use App\Models\User;
 use App\Models\Notification;
 use App\Services\NotificationService;
 use Illuminate\Http\JsonResponse;
@@ -118,17 +119,45 @@ class InvoiceController extends Controller
                 'notes' => $validated['notes'] ?? null,
             ]);
 
+            $remittance = null;
             if ($payment->payment_method === 'cash') {
-                TaxRemittance::ensureForCashPayment($payment);
+                $remittance = TaxRemittance::ensureForCashPayment($payment);
             }
         });
 
-            Notification::create([
-                'user_id' => $user->id,
-                'title' => 'Pembayaran Dikirim',
-                'message' => 'Pembayaran sedang menunggu verifikasi admin.',
-                'type' => 'payment',
-            ]); 
+        // 1. Notifikasi In-App + Push FCM ke Customer
+        $formattedAmount = 'Rp ' . number_format((float) $payment->amount, 0, ',', '.');
+        NotificationService::sendToUser(
+            $user,
+            'Pembayaran Dikirim',
+            "Pembayaran {$formattedAmount} untuk invoice {$invoice->invoice_number} telah dikirim dan menunggu verifikasi admin.",
+            'payment'
+        );
+
+        // 2. Notifikasi In-App + Push FCM ke Admin
+        User::where('role', 'admin')->each(function (User $admin) use ($user, $invoice, $formattedAmount) {
+            NotificationService::sendToUser(
+                $admin,
+                'Pembayaran Baru Masuk',
+                "{$user->name} mengirim pembayaran {$formattedAmount} untuk invoice {$invoice->invoice_number}.",
+                'payment'
+            );
+        });
+
+        // 3. Jika pembayaran tunai & tercipta kewajiban setoran PPN, beritahu Teknisi
+        if ($payment->payment_method === 'cash') {
+            $invoice->loadMissing('booking.technician.user');
+            $tech = $invoice->booking?->technician;
+            $techUser = $tech?->user ?? ($tech?->email ? User::where('email', $tech->email)->first() : null);
+            if ($techUser) {
+                NotificationService::sendToUser(
+                    $techUser,
+                    'Kewajiban Setoran PPN Tunai',
+                    "Pelanggan memilih pembayaran tunai untuk invoice {$invoice->invoice_number}. Silakan setor PPN 10% ke DANA Admin setelah pembayaran diterima.",
+                    'tax_remittance'
+                );
+            }
+        }
 
         return response()->json([
             'payment' => new PaymentResource($payment),

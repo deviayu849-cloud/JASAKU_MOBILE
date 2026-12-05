@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../config/app_config.dart';
@@ -9,6 +11,7 @@ import '../models/service_item.dart';
 import '../models/technician.dart';
 import '../models/user.dart';
 import '../services/api_service.dart';
+import '../services/notification_service.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_empty_state.dart';
 import '../widgets/app_section_header.dart';
@@ -45,6 +48,7 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
   int _invoicePage = 1;
   bool _isLoading = true;
   String _historyFilter = 'all';
+  StreamSubscription<dynamic>? _notifSub;
 
   @override
   void initState() {
@@ -53,9 +57,19 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
     // Inisialisasi user dari data yang dikirim sebelumnya
     _user = widget.initialUser;
 
-    // Setelah user tersedia, ambil data terbaru dari API
+    // Setelah user tersedia, ambil data terbaru dari API & pastikan FCM token tersinkron
     _loadData();
     _loadNotificationCount();
+    NotificationService.syncFcmToken();
+    _notifSub = NotificationService.onNotificationReceived.listen((_) {
+      _loadNotificationCount();
+    });
+  }
+
+  @override
+  void dispose() {
+    _notifSub?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadNotificationCount() async {

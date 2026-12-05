@@ -6,6 +6,7 @@ use App\Models\TaxRemittance;
 use App\Models\Technician;
 use App\Models\User;
 use App\Notifications\TaxRemittanceNotification;
+use App\Services\NotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -105,9 +106,20 @@ class TechnicianTaxRemittanceController extends Controller
             'rejection_reason' => null,
         ]);
 
-        // Notify all admins
+        // Notify all admins (Web + Mobile In-App + FCM Push)
         $notification = new TaxRemittanceNotification($remittance, 'submitted');
-        User::where('role', 'admin')->each(fn (User $admin) => $admin->notify($notification));
+        User::where('role', 'admin')->each(function (User $admin) use ($notification) {
+            $admin->notify($notification);
+            $payload = $notification->toArray($admin);
+            if (!empty($payload['title']) && !empty($payload['message'])) {
+                NotificationService::sendToUser(
+                    $admin,
+                    (string) $payload['title'],
+                    (string) $payload['message'],
+                    'tax_remittance'
+                );
+            }
+        });
 
         return redirect()
             ->route('technician.tax-remittances.index')

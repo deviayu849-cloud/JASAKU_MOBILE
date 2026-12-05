@@ -1,4 +1,6 @@
 
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
@@ -37,8 +39,17 @@ class NotificationService {
     'jasaku_notifications',
     'Notifikasi JASAKU',
     description: 'Notifikasi pesanan dan aktivitas JASAKU',
-    importance: Importance.high,
+    importance: Importance.max,
+    playSound: true,
+    enableVibration: true,
   );
+
+  static final StreamController<RemoteMessage> _receivedController =
+      StreamController<RemoteMessage>.broadcast();
+
+  /// Stream broadcast saat push notification diterima ketika aplikasi aktif (foreground).
+  static Stream<RemoteMessage> get onNotificationReceived =>
+      _receivedController.stream;
 
   static bool _initialized = false;
 
@@ -120,10 +131,11 @@ class NotificationService {
       },
     );
 
-    await _localNotifications
+    final androidPlugin = _localNotifications
         .resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>()
-        ?.createNotificationChannel(_channel);
+            AndroidFlutterLocalNotificationsPlugin>();
+    await androidPlugin?.createNotificationChannel(_channel);
+    await androidPlugin?.requestNotificationsPermission();
 
     final settings = await _messaging.requestPermission(
       alert: true,
@@ -131,31 +143,44 @@ class NotificationService {
       sound: true,
     );
 
-    print(
+    debugPrint(
       'Status izin notifikasi: ${settings.authorizationStatus}',
     );
 
-    // Menampilkan notifikasi ketika aplikasi sedang terbuka (foreground).
+    // Menampilkan notifikasi pop-up (heads-up) ketika aplikasi sedang terbuka (foreground)
+    // sekaligus memberi tahu dashboard untuk refresh badge lonceng secara real-time.
     FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
-      final notification = message.notification;
+      final title = message.notification?.title ??
+          message.data['title']?.toString() ??
+          'JASAKU';
+      final body = message.notification?.body ??
+          message.data['body']?.toString() ??
+          message.data['message']?.toString() ??
+          '';
 
-      if (notification == null) return;
-
-      await _localNotifications.show(
-        id: notification.hashCode,
-        title: notification.title ?? 'JASAKU',
-        body: notification.body ?? '',
-        notificationDetails: NotificationDetails(
-          android: AndroidNotificationDetails(
-            _channel.id,
-            _channel.name,
-            channelDescription: _channel.description,
-            importance: Importance.high,
-            priority: Priority.high,
-            icon: '@mipmap/ic_launcher',
+      if (title.isNotEmpty || body.isNotEmpty) {
+        await _localNotifications.show(
+          id: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+          title: title,
+          body: body,
+          notificationDetails: NotificationDetails(
+            android: AndroidNotificationDetails(
+              _channel.id,
+              _channel.name,
+              channelDescription: _channel.description,
+              importance: Importance.max,
+              priority: Priority.max,
+              icon: '@mipmap/ic_launcher',
+              playSound: true,
+              enableVibration: true,
+            ),
           ),
-        ),
-      );
+        );
+      }
+
+      if (!_receivedController.isClosed) {
+        _receivedController.add(message);
+      }
     });
 
     // Ketika pengguna membuka notifikasi dari luar/latar belakang (background).

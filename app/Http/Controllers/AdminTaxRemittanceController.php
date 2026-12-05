@@ -6,6 +6,7 @@ use App\Models\TaxRemittance;
 use App\Models\User;
 use App\Notifications\TaxRemittanceNotification;
 use App\Services\FinancialSummaryService;
+use App\Services\NotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -63,7 +64,17 @@ class AdminTaxRemittanceController extends Controller
             ?? User::where('email', $remittance->technician?->email)->first();
 
         if ($techUser) {
-            $techUser->notify(new TaxRemittanceNotification($remittance, 'verified'));
+            $notif = new TaxRemittanceNotification($remittance, 'verified');
+            $techUser->notify($notif);
+            $payload = $notif->toArray($techUser);
+            if (!empty($payload['title']) && !empty($payload['message'])) {
+                NotificationService::sendToUser(
+                    $techUser,
+                    (string) $payload['title'],
+                    (string) $payload['message'],
+                    'tax_remittance'
+                );
+            }
         }
 
         return back()->with('success', '✓ Setoran PPN dari ' . ($remittance->technician?->name ?? 'Teknisi') . ' berhasil diverifikasi.');
@@ -92,7 +103,17 @@ class AdminTaxRemittanceController extends Controller
             ?? User::where('email', $remittance->technician?->email)->first();
 
         if ($techUser) {
-            $techUser->notify(new TaxRemittanceNotification($remittance, 'rejected'));
+            $notif = new TaxRemittanceNotification($remittance, 'rejected');
+            $techUser->notify($notif);
+            $payload = $notif->toArray($techUser);
+            if (!empty($payload['title']) && !empty($payload['message'])) {
+                NotificationService::sendToUser(
+                    $techUser,
+                    (string) $payload['title'],
+                    (string) $payload['message'],
+                    'tax_remittance'
+                );
+            }
         }
 
         return back()->with('success', 'Setoran PPN ditolak. Teknisi telah diberitahu untuk mengunggah bukti transfer ulang.');

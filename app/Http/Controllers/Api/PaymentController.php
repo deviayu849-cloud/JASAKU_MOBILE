@@ -218,12 +218,12 @@ public function reject(Request $request, Payment $payment): JsonResponse
 
     if ($customerUser) {
 
-        Notification::create([
-            'user_id' => $customerUser->id,
-            'title' => 'Pembayaran Ditolak',
-            'message' => $validated['reason'],
-            'type' => 'payment',
-        ]);
+        NotificationService::sendToUser(
+            $customerUser,
+            'Pembayaran Ditolak',
+            $validated['reason'],
+            'payment'
+        );
 
     }
 

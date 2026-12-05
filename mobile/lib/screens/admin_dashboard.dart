@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../config/app_theme.dart';
@@ -7,12 +9,14 @@ import '../models/service_item.dart';
 import '../models/technician.dart';
 import '../models/user.dart';
 import '../services/api_service.dart';
+import '../services/notification_service.dart';
 import '../utils/formatters.dart';
 import '../widgets/app_empty_state.dart';
 import '../widgets/app_section_header.dart';
 import '../widgets/app_stat_card.dart';
 import '../widgets/booking_card.dart';
 import 'login_screen.dart';
+import 'notification_page.dart';
 import 'tax_remittance_screen.dart';
 
 class AdminDashboard extends StatefulWidget {
@@ -31,12 +35,44 @@ class _AdminDashboardState extends State<AdminDashboard> {
   List<ServiceItem> _services = [];
   List<Technician> _technicians = [];
   bool _isLoading = true;
+  int _unreadNotificationCount = 0;
+  StreamSubscription<dynamic>? _notifSub;
 
   @override
   void initState() {
     super.initState();
     _user = widget.initialUser;
     _loadData();
+    _loadNotificationCount();
+    NotificationService.syncFcmToken();
+    _notifSub = NotificationService.onNotificationReceived.listen((_) {
+      _loadNotificationCount();
+    });
+  }
+
+  @override
+  void dispose() {
+    _notifSub?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _loadNotificationCount() async {
+    try {
+      final count = await ApiService.getUnreadNotificationCount();
+      if (!mounted) return;
+      setState(() => _unreadNotificationCount = count);
+    } catch (_) {}
+  }
+
+  Future<void> _openNotifications() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const NotificationPage(isTechnician: false),
+      ),
+    );
+    if (!mounted) return;
+    await _loadNotificationCount();
   }
 
   Future<void> _loadData() async {
@@ -136,6 +172,38 @@ class _AdminDashboardState extends State<AdminDashboard> {
         title: const JasakuBrandLogo(suffix: 'Admin'),
         actions: [
           const ThemeToggleButton(),
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              IconButton(
+                tooltip: 'Notifikasi',
+                onPressed: _openNotifications,
+                icon: const Icon(Icons.notifications_outlined, size: 22),
+              ),
+              if (_unreadNotificationCount > 0)
+                Positioned(
+                  right: 6,
+                  top: 6,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: AppColors.danger,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                    child: Text(
+                      _unreadNotificationCount > 99 ? '99+' : '$_unreadNotificationCount',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
           IconButton(
             tooltip: 'Perbarui Data',
             onPressed: _loadData,
