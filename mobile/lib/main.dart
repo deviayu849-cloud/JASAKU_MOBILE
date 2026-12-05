@@ -75,6 +75,11 @@ class _MyAppState extends State<MyApp> {
       debugPrint('Is Admin: ${user.isAdmin}');
       debugPrint('==================================');
 
+      if (user.isAdmin) {
+        await ApiService.clearSession();
+        return const WelcomeScreen();
+      }
+
       return _dashboardFor(user);
     } catch (e, stackTrace) {
       debugPrint('ERROR INITIAL SCREEN: $e');

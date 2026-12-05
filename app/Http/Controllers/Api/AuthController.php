@@ -41,6 +41,13 @@ class AuthController extends Controller
             ], 422);
         }
 
+        // Akun Admin hanya dapat login melalui Web, tidak diizinkan di aplikasi Mobile
+        if ($user->role === 'admin') {
+            return response()->json([
+                'message' => 'Akun Admin hanya dapat diakses melalui Web JASAKU, tidak bisa login di aplikasi mobile.',
+            ], 403);
+        }
+
         // Jika akun baru dengan OTP belum diverifikasi
         if ($user->email_verified_at === null && OtpCode::where('email', $user->email)->exists()) {
             $otp = OtpCode::generateFor($user->email);
@@ -259,6 +266,12 @@ class AuthController extends Controller
 
                 return $createdUser;
             });
+        }
+
+        if ($user->role === 'admin') {
+            return response()->json([
+                'message' => 'Akun Admin hanya dapat diakses melalui Web JASAKU, tidak bisa login di aplikasi mobile.',
+            ], 403);
         }
 
         $token = $user->createToken('mobile-token')->plainTextToken;

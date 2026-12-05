@@ -8,7 +8,6 @@ import '../config/app_theme.dart';
 import '../models/user.dart';
 import '../services/api_service.dart';
 import '../services/notification_service.dart';
-import 'admin_dashboard.dart';
 import 'customer_dashboard.dart';
 import 'otp_verification_screen.dart';
 import 'register_screen.dart';
@@ -164,9 +163,6 @@ class _LoginScreenState extends State<LoginScreen> {
       context,
       MaterialPageRoute(
         builder: (_) {
-          if (user.isAdmin) {
-            return AdminDashboard(initialUser: user);
-          }
           if (user.isTechnician) {
             return TechnicianDashboard(initialUser: user);
           }
