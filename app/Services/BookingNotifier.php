@@ -26,7 +26,7 @@ class BookingNotifier
         if ($booking->customer?->email) {
             $customerUser = User::where('email', $booking->customer->email)->first();
             if ($customerUser) {
-                $customerUser->notify($notification);
+                $this->deliver($customerUser, $notification, 'booking');
                 $notifiedUserIds[] = $customerUser->id;
             }
         }
@@ -37,7 +37,7 @@ class BookingNotifier
                 ?? User::where('email', $booking->technician->email)->first();
 
             if ($techUser && !in_array($techUser->id, $notifiedUserIds, true)) {
-                $techUser->notify($notification);
+                $this->deliver($techUser, $notification, 'booking');
                 $notifiedUserIds[] = $techUser->id;
             }
         }
@@ -45,7 +45,7 @@ class BookingNotifier
         // 3. Notify all admins
         User::where('role', 'admin')->each(function (User $admin) use ($notification, &$notifiedUserIds) {
             if (!in_array($admin->id, $notifiedUserIds, true)) {
-                $admin->notify($notification);
+                $this->deliver($admin, $notification, 'booking');
                 $notifiedUserIds[] = $admin->id;
             }
         });
@@ -64,7 +64,29 @@ class BookingNotifier
 
         $customerUser = User::where('email', $booking->customer->email)->first();
         if ($customerUser) {
-            $customerUser->notify(new BookingStatusNotification($booking));
+            $type = $booking->status === 'cancelled' ? 'cancellation' : 'booking';
+            $this->deliver($customerUser, new BookingStatusNotification($booking), $type);
+        }
+    }
+
+    /**
+     * Deliver notification to Web (web_notifications) and Mobile (in-app + Firebase FCM push).
+     */
+    private function deliver(
+        User $user,
+        BookingCreatedNotification|BookingStatusNotification $notification,
+        string $type = 'booking'
+    ): void {
+        $user->notify($notification);
+
+        $payload = $notification->toArray($user);
+        if (!empty($payload['title']) && !empty($payload['message'])) {
+            NotificationService::sendToUser(
+                $user,
+                (string) $payload['title'],
+                (string) $payload['message'],
+                $type
+            );
         }
     }
 }

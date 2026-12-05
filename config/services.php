@@ -65,4 +65,12 @@ return [
             : 'https://app.sandbox.midtrans.com',
     ],
 
+    // ===== FIREBASE CLOUD MESSAGING (MOBILE PUSH NOTIFICATION) =====
+    'firebase' => [
+        'credentials' => env(
+            'FIREBASE_CREDENTIALS',
+            'storage/app/firebase/service-account.json'
+        ),
+    ],
+
 ];
