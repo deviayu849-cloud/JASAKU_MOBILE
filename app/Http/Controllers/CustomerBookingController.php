@@ -6,7 +6,9 @@ use App\Models\Booking;
 use App\Models\Customer;
 use App\Models\Service;
 use App\Models\Technician;
+use App\Models\User;
 use App\Services\BookingNotifier;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -106,7 +108,7 @@ class CustomerBookingController extends Controller
         (new BookingNotifier())->notifyCreated($booking);
 
         return redirect()->route('customer.bookings.index')
-            ->with('success', '✓ Pemesanan berhasil dibuat! Menunggu konfirmasi dari admin.');
+            ->with('success', '✓ Pemesanan berhasil dibuat! Menunggu konfirmasi dari teknisi.');
     }
 
     /**
@@ -203,6 +205,21 @@ class CustomerBookingController extends Controller
             'notes' => $validated['notes'] ?? null,
         ]);
 
+        // Kirim notifikasi ke teknisi (Web + Mobile In-App + Push FCM)
+        $booking->refresh()->loadMissing('technician.user');
+        $tech = $booking->technician;
+        $techUser = $tech?->user ?? ($tech?->email ? User::where('email', $tech->email)->first() : null);
+        if ($techUser) {
+            $newSchedule = $booking->scheduled_date?->format('d/m/Y H:i') ?? '-';
+            NotificationService::sendToUser(
+                $techUser,
+                "Pesanan #{$booking->id} Diperbarui",
+                "{$customer->name} memperbarui pesanan {$service->name} menjadi jadwal {$newSchedule}.",
+                'reschedule',
+                route('technician.bookings.show', $booking)
+            );
+        }
+
         return redirect()->route('customer.bookings.index')
             ->with('success', '✓ Pemesanan berhasil diperbarui!');
     }
@@ -250,6 +267,30 @@ class CustomerBookingController extends Controller
         }
 
         $booking->update(['status' => 'cancelled']);
+
+        // Kirim notifikasi pembatalan ke teknisi & admin (Web + Mobile In-App + Push FCM)
+        $booking->loadMissing(['technician.user', 'service']);
+        $serviceName = $booking->service?->name ?? 'Layanan';
+        $tech = $booking->technician;
+        $techUser = $tech?->user ?? ($tech?->email ? User::where('email', $tech->email)->first() : null);
+        if ($techUser) {
+            NotificationService::sendToUser(
+                $techUser,
+                "Pesanan #{$booking->id} Dibatalkan",
+                "{$customer->name} membatalkan pesanan {$serviceName}.",
+                'cancellation',
+                route('technician.bookings.show', $booking)
+            );
+        }
+        User::where('role', 'admin')->each(function (User $admin) use ($booking, $customer, $serviceName) {
+            NotificationService::sendToUser(
+                $admin,
+                "Pesanan #{$booking->id} Dibatalkan",
+                "{$customer->name} membatalkan pesanan {$serviceName}.",
+                'cancellation',
+                route('bookings.show', $booking)
+            );
+        });
 
         return redirect()->route('customer.bookings.index')
             ->with('success', '✓ Pemesanan berhasil dibatalkan!');

@@ -712,7 +712,7 @@
         paymentDetails.innerHTML = '';
 
         const isMidtransGateway = midtransQrisReady && ['qris', 'e_wallet', 'credit_card'].includes(method);
-        const showManualUpload = !isMidtransGateway;
+        const showManualUpload = !isMidtransGateway && method !== 'cash';
         const showRefInput = showManualUpload && method !== 'cash';
 
         if (manualUploadFields) {
@@ -779,7 +779,7 @@
                     <i class="bi bi-cash-coin fs-5"></i>
                     <div class="small">
                         <strong>Bayar Tunai ke Teknisi (Termasuk PPN 10%):</strong><br>
-                        Serahkan uang tunai sebesar <strong>${formatRp(standardMax)}</strong> langsung kepada teknisi lalu unggah bukti foto pembayaran di bawah (foto serah terima uang/struk). Pembayaran langsung tercatat <strong>Lunas</strong> tanpa menunggu konfirmasi admin.
+                        Serahkan uang tunai sebesar <strong>${formatRp(standardMax)}</strong> langsung kepada teknisi. Tidak perlu mengunggah bukti foto — pembayaran akan tercatat <strong>menunggu konfirmasi admin</strong>, dan PPN 10% akan disetorkan oleh teknisi ke Admin JASAKU.
                     </div>
                 </div>
             `;

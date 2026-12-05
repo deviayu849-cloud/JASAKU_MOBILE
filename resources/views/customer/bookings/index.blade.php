@@ -140,7 +140,7 @@
                 <div class="card-body">
                     <h6 class="card-title"><i class="bi bi-info-circle"></i> Status Pemesanan</h6>
                     <ul class="small mb-0">
-                        <li><strong>Pending:</strong> Menunggu konfirmasi dari admin</li>
+                        <li><strong>Pending:</strong> Menunggu konfirmasi dari teknisi</li>
                         <li><strong>Confirmed:</strong> Sudah dikonfirmasi, menunggu jadwal</li>
                         <li><strong>In Progress:</strong> Teknisi sedang melayani</li>
                         <li><strong>Completed:</strong> Layanan selesai</li>

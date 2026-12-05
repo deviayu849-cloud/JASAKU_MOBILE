@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Rating;
 use App\Models\Booking;
 use App\Models\Technician;
+use App\Models\User;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -68,6 +70,35 @@ class RatingController extends Controller
             'rating' => $validated['rating'],
             'review' => $validated['review'] ?? null,
         ]);
+
+        // Kirim notifikasi Web + Mobile In-App + Push FCM ke Teknisi & Customer
+        $booking->loadMissing(['technician.user', 'service']);
+        $tech = $booking->technician;
+        $techUser = $tech?->user ?? ($tech?->email ? User::where('email', $tech->email)->first() : null);
+        $stars = (int) $validated['rating'];
+        $reviewText = trim((string) ($validated['review'] ?? ''));
+
+        if ($techUser) {
+            $techMsg = "{$customer->name} memberikan rating {$stars}/5 bintang untuk layanan " . ($booking->service?->name ?? 'Servis') . '.';
+            if ($reviewText !== '') {
+                $techMsg .= " Ulasan: {$reviewText}";
+            }
+            NotificationService::sendToUser(
+                $techUser,
+                'Kamu Mendapatkan Rating Baru',
+                $techMsg,
+                'rating',
+                route('technician.ratings.index')
+            );
+        }
+
+        NotificationService::sendToUser(
+            Auth::user(),
+            'Rating Berhasil Dikirim',
+            'Terima kasih! Rating dan ulasan Anda telah tersimpan.',
+            'rating',
+            route('customer.bookings.show', $booking)
+        );
 
         return redirect()
             ->route('customer.bookings.show', $booking)

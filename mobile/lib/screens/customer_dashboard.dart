@@ -2712,7 +2712,7 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
             icon: Icons.info_outline_rounded,
             color: AppColors.info,
             items: const [
-              'Pending: Menunggu konfirmasi dari admin',
+              'Pending: Menunggu konfirmasi dari teknisi',
               'Confirmed: Sudah dikonfirmasi, menunggu jadwal',
               'In Progress: Teknisi sedang melayani',
               'Completed: Layanan selesai',

@@ -568,10 +568,10 @@
                     if (proofField) proofField.style.display = 'none';
                     if (proofInput) proofInput.removeAttribute('required');
                 } else if (method === 'cash') {
-                    // Tunai ke teknisi: cukup unggah bukti foto pembayaran, langsung lunas tanpa konfirmasi admin
+                    // Tunai ke teknisi: tidak perlu unggah bukti foto, tetap menunggu konfirmasi admin
                     if (referenceField) referenceField.style.display = 'none';
-                    if (proofField) proofField.style.display = 'block';
-                    if (proofInput) proofInput.setAttribute('required', 'required');
+                    if (proofField) proofField.style.display = 'none';
+                    if (proofInput) proofInput.removeAttribute('required');
                     const cashDetails = document.getElementById('cashDetails');
                     if (cashDetails) cashDetails.style.display = 'block';
                 } else if (method === 'qris') {

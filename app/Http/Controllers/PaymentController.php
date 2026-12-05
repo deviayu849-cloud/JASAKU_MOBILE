@@ -220,17 +220,18 @@ class PaymentController extends Controller
                 ->with('info', 'Pembayaran Anda untuk invoice ini sudah dikirim dan sedang menunggu verifikasi admin.');
         }
 
-        // Validasi input: semua metode manual (termasuk cash, QRIS statis, transfer, e-wallet) wajib bukti foto
+        // Validasi input: metode manual non-tunai wajib bukti foto; tunai (cash) tanpa bukti & menunggu konfirmasi admin
         $midtransReady = PaymentGatewayService::isMidtransEnabled()
             && (new MidtransService())->isConfigured();
         $method = (string) $request->input('payment_method');
+        $isCash = $method === 'cash';
         $isGatewayPayment = $midtransReady && in_array($method, ['qris', 'e_wallet', 'credit_card'], true);
 
         $validated = $request->validate([
             'amount' => 'required|numeric|min:0.01|max:' . (float) $invoice->total,
             'payment_method' => 'required|in:cash,bank_transfer,credit_card,e_wallet,check,qris',
             'reference_number' => 'nullable|string|max:100',
-            'payment_proof' => ($isGatewayPayment ? 'nullable' : 'required') . '|file|mimes:jpg,jpeg,png,pdf|max:51200',
+            'payment_proof' => (($isGatewayPayment || $isCash) ? 'nullable' : 'required') . '|file|mimes:jpg,jpeg,png,pdf|max:51200',
             'notes' => 'nullable|string|max:500',
         ], [
             'payment_proof.required' => 'Mohon unggah bukti foto pembayaran terlebih dahulu.',
@@ -260,39 +261,44 @@ class PaymentController extends Controller
             }
         }
 
-        // Upload bukti foto pembayaran
+        // Upload bukti foto pembayaran (hanya untuk metode non-tunai)
         $proofPath = null;
-        if ($request->hasFile('payment_proof')) {
+        if (!$isCash && $request->hasFile('payment_proof')) {
             $file = $request->file('payment_proof');
             $filename = 'payment-' . now()->timestamp . '-' . $file->getClientOriginalName();
             $proofPath = $file->storeAs('payments', $filename, 'public');
         }
 
-        // Simpan pembayaran langsung sebagai approved (tanpa perlu konfirmasi admin)
+        // Tunai (cash): tanpa bukti foto, status pending_approval (menunggu konfirmasi admin).
+        // Non-tunai dengan bukti foto: langsung tercatat approved.
         $payment = Payment::create([
             'invoice_id' => $invoice->id,
             'amount' => $validated['amount'],
             'payment_method' => $validated['payment_method'],
             'payment_gateway' => 'manual',
-            'reference_number' => $validated['reference_number'] ?? null,
+            'reference_number' => $isCash ? null : ($validated['reference_number'] ?? null),
             'payment_proof' => $proofPath,
             'submitted_date' => now(),
-            'status' => 'approved',
-            'approved_date' => now(),
-            'notes' => $validated['notes'] ?? 'Terkonfirmasi otomatis dengan bukti foto pembayaran.',
+            'status' => $isCash ? 'pending_approval' : 'approved',
+            'approved_date' => $isCash ? null : now(),
+            'notes' => $validated['notes'] ?? ($isCash
+                ? 'Pembayaran tunai ke teknisi (menunggu konfirmasi admin).'
+                : 'Terkonfirmasi otomatis dengan bukti foto pembayaran.'),
         ]);
 
-        // Otomatis lunasi invoice jika total pembayaran yang disetujui sudah mencukupi
-        $approvedTotal = (float) $invoice->payments()->approved()->sum('amount');
-        if ($approvedTotal >= (float) $invoice->total) {
-            $invoice->update([
-                'status' => 'paid',
-                'paid_date' => now(),
-            ]);
+        // Otomatis lunasi invoice hanya jika pembayaran sudah approved dan mencukupi total
+        if (!$isCash) {
+            $approvedTotal = (float) $invoice->payments()->approved()->sum('amount');
+            if ($approvedTotal >= (float) $invoice->total) {
+                $invoice->update([
+                    'status' => 'paid',
+                    'paid_date' => now(),
+                ]);
+            }
         }
 
         // Untuk pembayaran tunai (cash), tetap buat kewajiban setoran PPN 10% ke DANA Admin untuk teknisi
-        if ($payment->payment_method === 'cash') {
+        if ($isCash) {
             $remittance = TaxRemittance::ensureForCashPayment($payment);
             if ($remittance && $remittance->wasRecentlyCreated) {
                 $techUser = $remittance->technician?->user
@@ -314,27 +320,33 @@ class PaymentController extends Controller
             }
         }
 
-        // Kirim notifikasi In-App + Push FCM Mobile ke Customer & Admin
+        // Kirim notifikasi Web + Mobile In-App + Push FCM ke Customer & Admin
         $formattedAmount = 'Rp ' . number_format((float) $payment->amount, 0, ',', '.');
         $customerUser = Auth::user();
         if ($customerUser) {
             NotificationService::sendToUser(
                 $customerUser,
-                'Pembayaran Berhasil',
-                "Pembayaran {$formattedAmount} untuk invoice {$invoice->invoice_number} berhasil tercatat Lunas.",
+                $isCash ? 'Pembayaran Tunai Dikirim' : 'Pembayaran Berhasil',
+                $isCash
+                    ? "Pengajuan pembayaran tunai {$formattedAmount} untuk invoice {$invoice->invoice_number} berhasil dikirim dan menunggu konfirmasi admin."
+                    : "Pembayaran {$formattedAmount} untuk invoice {$invoice->invoice_number} berhasil tercatat Lunas.",
                 'payment'
             );
         }
-        User::where('role', 'admin')->each(function (User $admin) use ($customerUser, $invoice, $formattedAmount) {
+        User::where('role', 'admin')->each(function (User $admin) use ($customerUser, $invoice, $formattedAmount, $isCash) {
             NotificationService::sendToUser(
                 $admin,
-                'Pembayaran Lunas Masuk',
-                ($customerUser?->name ?? 'Pelanggan') . " telah membayar {$formattedAmount} untuk invoice {$invoice->invoice_number}.",
+                $isCash ? 'Konfirmasi Pembayaran Tunai' : 'Pembayaran Lunas Masuk',
+                $isCash
+                    ? ($customerUser?->name ?? 'Pelanggan') . " mengajukan pembayaran tunai {$formattedAmount} untuk invoice {$invoice->invoice_number}. Mohon konfirmasi."
+                    : ($customerUser?->name ?? 'Pelanggan') . " telah membayar {$formattedAmount} untuk invoice {$invoice->invoice_number}.",
                 'payment'
             );
         });
 
-        $successMessage = '✓ Pembayaran sebesar Rp ' . number_format((float) $payment->amount, 0, ',', '.') . ' berhasil dicatat dengan bukti foto! Invoice sekarang berstatus Lunas.';
+        $successMessage = $isCash
+            ? "✓ Pengajuan pembayaran tunai sebesar {$formattedAmount} berhasil dikirim! Menunggu konfirmasi dari admin."
+            : "✓ Pembayaran sebesar {$formattedAmount} berhasil dicatat dengan bukti foto! Invoice sekarang berstatus Lunas.";
 
         return redirect()->route('customer.payment.checkout', $invoice)
             ->with('success', $successMessage);
