@@ -250,6 +250,37 @@
             margin-top: 4px;
         }
 
+        .pw-wrap {
+            position: relative;
+        }
+
+        .pw-wrap .form-control {
+            padding-right: 42px;
+        }
+
+        .pw-toggle {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            border: none;
+            background: transparent;
+            color: #57606a;
+            cursor: pointer;
+            width: 30px;
+            height: 30px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 6px;
+            padding: 0;
+        }
+
+        .pw-toggle:hover {
+            color: #ff6b35;
+            background: rgba(255, 107, 53, 0.1);
+        }
+
         .btn-sign-in {
             width: 100%;
             padding: 10px 16px;
@@ -532,14 +563,20 @@
 
                     <div class="form-group">
                         <label for="password" class="form-label">Kata Sandi</label>
-                        <input 
-                            type="password" 
-                            class="form-control @error('password') is-invalid @enderror" 
-                            id="password" 
-                            name="password" 
-                            placeholder="••••••••"
-                            required
-                        >
+                        <div class="pw-wrap">
+                            <input 
+                                type="password" 
+                                class="form-control @error('password') is-invalid @enderror" 
+                                id="password" 
+                                name="password" 
+                                placeholder="••••••••"
+                                required
+                            >
+                            <button type="button" class="pw-toggle" id="toggleTechPassword"
+                                    aria-label="Tampilkan atau sembunyikan kata sandi" title="Lihat kata sandi">
+                                <i class="bi bi-eye" id="toggleTechPasswordIcon"></i>
+                            </button>
+                        </div>
                         @error('password')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
@@ -586,6 +623,18 @@
             const form = document.querySelector('form');
             const inputs = document.querySelectorAll('.form-control');
             const signInBtn = document.querySelector('.btn-sign-in');
+            const pwInput = document.getElementById('password');
+            const toggleBtn = document.getElementById('toggleTechPassword');
+            const toggleIcon = document.getElementById('toggleTechPasswordIcon');
+
+            if (pwInput && toggleBtn && toggleIcon) {
+                toggleBtn.addEventListener('click', function() {
+                    const isHidden = pwInput.type === 'password';
+                    pwInput.type = isHidden ? 'text' : 'password';
+                    toggleIcon.className = isHidden ? 'bi bi-eye-slash' : 'bi bi-eye';
+                    toggleBtn.title = isHidden ? 'Sembunyikan kata sandi' : 'Lihat kata sandi';
+                });
+            }
 
             // Remove invalid class when typing
             inputs.forEach(input => {

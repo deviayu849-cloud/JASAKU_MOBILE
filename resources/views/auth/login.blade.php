@@ -59,6 +59,10 @@
         .f-control::placeholder{color:var(--text-muted);}
         .f-control:focus{border-color:var(--blue-500);box-shadow:0 0 0 3px rgba(37,99,235,.15);}
         .f-control.is-invalid{border-color:var(--danger);}
+        .pw-wrap{position:relative;}
+        .pw-wrap .f-control{padding-right:42px;}
+        .pw-toggle{position:absolute;right:10px;top:50%;transform:translateY(-50%);border:none;background:transparent;color:#64748b;cursor:pointer;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;transition:var(--tr);padding:0;}
+        .pw-toggle:hover{color:var(--blue-500);background:rgba(59,130,246,0.12);}
         .f-error{font-size:12px;color:var(--danger);margin-top:5px;font-weight:500;}
         .remember-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px;}
         .check-wrap{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-secondary);cursor:pointer;}
@@ -152,8 +156,14 @@
                     </div>
                     <div class="form-group">
                         <label for="password" class="f-label">Kata Sandi</label>
-                        <input type="password" class="f-control @error('password') is-invalid @enderror"
-                               id="password" name="password" placeholder="••••••••" required>
+                        <div class="pw-wrap">
+                            <input type="password" class="f-control @error('password') is-invalid @enderror"
+                                   id="password" name="password" placeholder="••••••••" required>
+                            <button type="button" class="pw-toggle" id="togglePassword"
+                                    aria-label="Tampilkan atau sembunyikan kata sandi" title="Lihat kata sandi">
+                                <i class="bi bi-eye" id="togglePasswordIcon"></i>
+                            </button>
+                        </div>
                         @error('password')<div class="f-error">{{ $message }}</div>@enderror
                     </div>
                     @include('auth.partials.captcha', ['theme' => 'dark'])
@@ -203,5 +213,20 @@
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        (function () {
+            const pwInput = document.getElementById('password');
+            const toggleBtn = document.getElementById('togglePassword');
+            const toggleIcon = document.getElementById('togglePasswordIcon');
+            if (!pwInput || !toggleBtn || !toggleIcon) return;
+
+            toggleBtn.addEventListener('click', function () {
+                const isHidden = pwInput.type === 'password';
+                pwInput.type = isHidden ? 'text' : 'password';
+                toggleIcon.className = isHidden ? 'bi bi-eye-slash' : 'bi bi-eye';
+                toggleBtn.title = isHidden ? 'Sembunyikan kata sandi' : 'Lihat kata sandi';
+            });
+        })();
+    </script>
 </body>
 </html>
