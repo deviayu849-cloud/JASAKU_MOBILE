@@ -72,7 +72,8 @@ class AdminTaxRemittanceController extends Controller
                     $techUser,
                     (string) $payload['title'],
                     (string) $payload['message'],
-                    'tax_remittance'
+                    'tax_remittance',
+                    alsoWeb: false
                 );
             }
         }
@@ -111,7 +112,8 @@ class AdminTaxRemittanceController extends Controller
                     $techUser,
                     (string) $payload['title'],
                     (string) $payload['message'],
-                    'tax_remittance'
+                    'tax_remittance',
+                    alsoWeb: false
                 );
             }
         }

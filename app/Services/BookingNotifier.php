@@ -85,7 +85,8 @@ class BookingNotifier
                 $user,
                 (string) $payload['title'],
                 (string) $payload['message'],
-                $type
+                $type,
+                alsoWeb: false
             );
         }
     }

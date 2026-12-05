@@ -732,42 +732,15 @@ public function rating(
         $firebase = app(FirebaseNotificationService::class);
 
         /*
-         * NOTIFIKASI CUSTOMER
+         * NOTIFIKASI CUSTOMER (Web + Mobile In-App + FCM Push)
          */
         $customerTitle = 'Rating Berhasil Dikirim';
         $customerMessage = 'Terima kasih! Rating dan ulasan kamu berhasil dikirim.';
 
-        Notification::create([
-            'user_id' => $user->id,
-            'title' => $customerTitle,
-            'message' => $customerMessage,
-            'type' => 'rating',
-            'is_read' => false,
-        ]);
-
-        if (!empty($user->fcm_token)) {
-            try {
-                $result = $firebase->sendToToken(
-                    $user->fcm_token,
-                    $customerTitle,
-                    $customerMessage
-                );
-
-                Log::info('FCM RATING CUSTOMER BERHASIL', [
-                    'user_id' => $user->id,
-                    'response' => $result,
-                ]);
-
-            } catch (\Throwable $e) {
-                Log::error('FCM RATING CUSTOMER GAGAL', [
-                    'user_id' => $user->id,
-                    'error' => $e->getMessage(),
-                ]);
-            }
-        }
+        NotificationService::sendToUser($user, $customerTitle, $customerMessage, 'rating');
 
         /*
-         * NOTIFIKASI TEKNISI
+         * NOTIFIKASI TEKNISI (Web + Mobile In-App + FCM Push)
          */
         if ($technicianUser) {
 
@@ -780,34 +753,7 @@ public function rating(
                 $technicianMessage .= ' Ulasan: ' . $review;
             }
 
-            Notification::create([
-                'user_id' => $technicianUser->id,
-                'title' => $technicianTitle,
-                'message' => $technicianMessage,
-                'type' => 'rating',
-                'is_read' => false,
-            ]);
-
-            if (!empty($technicianUser->fcm_token)) {
-                try {
-                    $result = $firebase->sendToToken(
-                        $technicianUser->fcm_token,
-                        $technicianTitle,
-                        $technicianMessage
-                    );
-
-                    Log::info('FCM RATING TEKNISI BERHASIL', [
-                        'user_id' => $technicianUser->id,
-                        'response' => $result,
-                    ]);
-
-                } catch (\Throwable $e) {
-                    Log::error('FCM RATING TEKNISI GAGAL', [
-                        'user_id' => $technicianUser->id,
-                        'error' => $e->getMessage(),
-                    ]);
-                }
-            }
+            NotificationService::sendToUser($technicianUser, $technicianTitle, $technicianMessage, 'rating');
 
         } else {
             Log::warning('AKUN TEKNISI TIDAK DITEMUKAN UNTUK NOTIFIKASI RATING', [
@@ -850,6 +796,18 @@ private function sendPushNotification(
     if (!$recipient) {
         Log::warning('FCM GAGAL: USER PENERIMA NULL');
         return;
+    }
+
+    // Sinkronkan juga ke lonceng notifikasi Web (web_notifications)
+    try {
+        $webUrl = match ($recipient->role) {
+            'admin' => route('bookings.index'),
+            'technician' => route('technician.bookings.index'),
+            default => route('customer.bookings.index'),
+        };
+        $recipient->notify(new \App\Notifications\GeneralWebNotification($title, $message, $webUrl, 'booking'));
+    } catch (\Throwable $e) {
+        Log::warning('WEB NOTIF SYNC GAGAL', ['user_id' => $recipient->id, 'error' => $e->getMessage()]);
     }
 
     if (empty($recipient->fcm_token)) {

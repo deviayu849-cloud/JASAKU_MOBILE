@@ -116,7 +116,8 @@ class TechnicianTaxRemittanceController extends Controller
                     $admin,
                     (string) $payload['title'],
                     (string) $payload['message'],
-                    'tax_remittance'
+                    'tax_remittance',
+                    alsoWeb: false
                 );
             }
         });

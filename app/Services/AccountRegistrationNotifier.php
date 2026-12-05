@@ -18,7 +18,8 @@ class AccountRegistrationNotifier
                 $registeredUser,
                 (string) $userPayload['title'],
                 (string) $userPayload['message'],
-                'system'
+                'system',
+                alsoWeb: false
             );
         }
 
@@ -30,7 +31,8 @@ class AccountRegistrationNotifier
                     $admin,
                     (string) $adminPayload['title'],
                     (string) $adminPayload['message'],
-                    'system'
+                    'system',
+                    alsoWeb: false
                 );
             }
         });

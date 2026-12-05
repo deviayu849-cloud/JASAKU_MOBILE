@@ -306,7 +306,8 @@ class PaymentController extends Controller
                             $techUser,
                             (string) $taxPayload['title'],
                             (string) $taxPayload['message'],
-                            'tax_remittance'
+                            'tax_remittance',
+                            alsoWeb: false
                         );
                     }
                 }
@@ -468,6 +469,35 @@ class PaymentController extends Controller
             ]);
         }
 
+        // Kirim notifikasi In-App + Push FCM Mobile ke Customer & Teknisi
+        $payment->loadMissing(['invoice.booking.customer', 'invoice.booking.technician.user', 'invoice.booking.service']);
+        $serviceName = $invoice->booking?->service?->name ?? 'Layanan';
+        $formattedAmount = 'Rp ' . number_format((float) $payment->amount, 0, ',', '.');
+
+        $customerEmail = $invoice->booking?->customer?->email;
+        if ($customerEmail) {
+            $customerUser = User::where('email', $customerEmail)->first();
+            if ($customerUser) {
+                NotificationService::sendToUser(
+                    $customerUser,
+                    'Pembayaran Dikonfirmasi',
+                    "Pembayaran {$formattedAmount} untuk invoice {$invoice->invoice_number} ({$serviceName}) telah dikonfirmasi admin. Invoice Anda kini Lunas.",
+                    'payment'
+                );
+            }
+        }
+
+        $tech = $invoice->booking?->technician;
+        $techUser = $tech?->user ?? ($tech?->email ? User::where('email', $tech->email)->first() : null);
+        if ($techUser) {
+            NotificationService::sendToUser(
+                $techUser,
+                'Pembayaran Dikonfirmasi',
+                "Pembayaran pelanggan {$formattedAmount} untuk invoice {$invoice->invoice_number} ({$serviceName}) telah dikonfirmasi admin.",
+                'payment'
+            );
+        }
+
         return redirect()->route('payments.pending')->with('success', 'Pembayaran berhasil di-approve, invoice telah ditandai sebagai paid');
     }
 
@@ -520,6 +550,22 @@ class PaymentController extends Controller
         // Delete uploaded file jika ada
         if ($payment->payment_proof) {
             Storage::disk('public')->delete($payment->payment_proof);
+        }
+
+        // Kirim notifikasi In-App + Push FCM Mobile ke Customer
+        $payment->loadMissing(['invoice.booking.customer', 'invoice.booking.service']);
+        $invoice = $payment->invoice;
+        $customerEmail = $invoice?->booking?->customer?->email;
+        if ($customerEmail) {
+            $customerUser = User::where('email', $customerEmail)->first();
+            if ($customerUser) {
+                NotificationService::sendToUser(
+                    $customerUser,
+                    'Pembayaran Ditolak',
+                    "Pembayaran untuk invoice {$invoice->invoice_number} ditolak admin. Alasan: {$validated['reason']}",
+                    'payment'
+                );
+            }
         }
 
         return redirect()->route('payments.pending')->with('success', 'Pembayaran ditolak, customer dapat resubmit dengan perubahan');

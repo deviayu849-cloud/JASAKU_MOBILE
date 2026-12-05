@@ -99,30 +99,33 @@ class InvoiceController extends Controller
             'payment_proof' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:20480',
         ]);
 
+        $isCash = $validated['payment_method'] === 'cash';
+
         $proofPath = null;
-        if ($request->hasFile('payment_proof')) {
+        if (!$isCash && $request->hasFile('payment_proof')) {
             $file = $request->file('payment_proof');
             $filename = 'payment-' . time() . '-' . uniqid('', true) . '.' . $file->getClientOriginalExtension();
             $proofPath = $file->storeAs('payments', $filename, 'public');
         }
 
-        $payment = DB::transaction(function () use ($invoice, $validated, $proofPath) {
-            return Payment::create([
+        $payment = DB::transaction(function () use ($invoice, $validated, $proofPath, $isCash) {
+            $created = Payment::create([
                 'invoice_id' => $invoice->id,
                 'amount' => $validated['amount'],
                 'payment_method' => $validated['payment_method'],
                 'payment_gateway' => 'manual',
-                'reference_number' => $validated['reference_number'] ?? null,
+                'reference_number' => $isCash ? null : ($validated['reference_number'] ?? null),
                 'payment_proof' => $proofPath,
                 'submitted_date' => now(),
                 'status' => 'pending_approval',
                 'notes' => $validated['notes'] ?? null,
             ]);
 
-            $remittance = null;
-            if ($payment->payment_method === 'cash') {
-                $remittance = TaxRemittance::ensureForCashPayment($payment);
+            if ($isCash) {
+                TaxRemittance::ensureForCashPayment($created);
             }
+
+            return $created;
         });
 
         // 1. Notifikasi In-App + Push FCM ke Customer

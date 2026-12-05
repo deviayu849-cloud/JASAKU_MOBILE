@@ -76,7 +76,8 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
       _showError('Jumlah melebihi maksimal ${formatRupiah(_maxAmount)}.');
       return;
     }
-    if (_proofPath == null || _proofPath!.isEmpty) {
+    final isCash = _selectedMethod == 'cash';
+    if (!isCash && (_proofPath == null || _proofPath!.isEmpty)) {
       _showError('Mohon unggah bukti foto pembayaran terlebih dahulu.');
       return;
     }
@@ -87,15 +88,18 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
         invoiceId: widget.invoice.id,
         amount: amount,
         paymentMethod: _selectedMethod,
-        referenceNumber: _refCtrl.text.trim(),
-        paymentProofPath: _proofPath,
+        referenceNumber: isCash ? null : _refCtrl.text.trim(),
+        paymentProofPath: isCash ? null : _proofPath,
         notes: _notesCtrl.text.trim(),
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-              'Pembayaran berhasil dikirim! Menunggu verifikasi admin.'),
+            isCash
+                ? 'Pengajuan pembayaran tunai berhasil dikirim! Menunggu konfirmasi admin.'
+                : 'Pembayaran berhasil dikirim! Menunggu verifikasi admin.',
+          ),
           backgroundColor: AppColors.success,
         ),
       );
@@ -549,9 +553,11 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
                         _buildCashSection(context),
                       const SizedBox(height: 14),
 
-                      // BOX REFERENSI & UPLOAD BUKTI FOTO (persis Web)
-                      _buildProofUploadBox(context),
-                      const SizedBox(height: 16),
+                      // BOX REFERENSI & UPLOAD BUKTI FOTO (hanya untuk QRIS / Transfer Bank / E-Wallet; Tunai tidak perlu bukti foto)
+                      if (_selectedMethod != 'cash') ...[
+                        _buildProofUploadBox(context),
+                        const SizedBox(height: 16),
+                      ],
 
                       // Banner Perlindungan Transaksi JASAKU (safe nested container)
                       Container(
@@ -957,7 +963,7 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
             ),
             const TextSpan(
               text:
-                  ' langsung kepada teknisi lalu unggah bukti foto pembayaran di bawah (foto serah terima uang/struk).',
+                  ' langsung kepada teknisi. Tidak perlu mengunggah bukti foto — pembayaran akan tercatat menunggu konfirmasi dari admin, dan PPN 10% akan disetorkan oleh teknisi ke Admin JASAKU.',
             ),
           ],
         ),

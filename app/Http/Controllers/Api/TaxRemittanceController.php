@@ -109,7 +109,7 @@ class TaxRemittanceController extends Controller
         $notification = new TaxRemittanceNotification($remittance, 'submitted');
         User::where('role', 'admin')->each(function (User $admin) use ($notification) {
             $admin->notify($notification);
-            NotificationService::sendToUser($admin, 'Setoran PPN Baru', 'Teknisi mengirim bukti transfer PPN.', 'tax_remittance');
+            NotificationService::sendToUser($admin, 'Setoran PPN Baru', 'Teknisi mengirim bukti transfer PPN.', 'tax_remittance', alsoWeb: false);
         });
 
         return response()->json([
@@ -176,7 +176,7 @@ class TaxRemittanceController extends Controller
 
         if ($techUser) {
             $techUser->notify(new TaxRemittanceNotification($remittance, 'verified'));
-            NotificationService::sendToUser($techUser, 'Setoran PPN Diverifikasi', 'Setoran PPN Anda telah disetujui admin.', 'tax_remittance');
+            NotificationService::sendToUser($techUser, 'Setoran PPN Diverifikasi', 'Setoran PPN Anda telah disetujui admin.', 'tax_remittance', alsoWeb: false);
         }
 
         return response()->json([
@@ -214,7 +214,7 @@ class TaxRemittanceController extends Controller
 
         if ($techUser) {
             $techUser->notify(new TaxRemittanceNotification($remittance, 'rejected'));
-            NotificationService::sendToUser($techUser, 'Setoran PPN Ditolak', 'Alasan: ' . $validated['rejection_reason'], 'tax_remittance');
+            NotificationService::sendToUser($techUser, 'Setoran PPN Ditolak', 'Alasan: ' . $validated['rejection_reason'], 'tax_remittance', alsoWeb: false);
         }
 
         return response()->json([
