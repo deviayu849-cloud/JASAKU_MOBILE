@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import '../config/app_config.dart';
 import '../config/app_theme.dart';
 import '../models/user.dart';
 import '../services/api_service.dart';
@@ -109,7 +110,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       : (widget.user.photoUrl.isNotEmpty
                       ? NetworkImage(widget.user.photoUrl.startsWith('http')
                       ? widget.user.photoUrl
-                      : 'http://10.0.2.2:8000/storage/${widget.user.photoUrl}') as ImageProvider
+                      : '${AppConfig.baseUrl.replaceFirst(RegExp(r'/api/?$'), '')}/storage/${widget.user.photoUrl}') as ImageProvider
                       : null),
                   child: (_selectedImage == null && widget.user.photoUrl.isEmpty)
                       ? Text(

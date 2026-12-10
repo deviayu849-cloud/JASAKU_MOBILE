@@ -71,6 +71,7 @@ return [
             'FIREBASE_CREDENTIALS',
             'storage/app/firebase/service-account.json'
         ),
+        'credentials_json' => env('FIREBASE_CREDENTIALS_JSON'),
     ],
 
 ];
