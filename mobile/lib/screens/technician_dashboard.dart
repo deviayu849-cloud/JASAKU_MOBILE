@@ -14,7 +14,7 @@ import '../widgets/app_status_badge.dart';
 import 'account_security_screens.dart';
 import 'booking_detail_screen.dart';
 import 'edit_profile_screen.dart';
-import 'login_screen.dart';
+import 'welcome_screen.dart';
 import 'earnings_screen.dart';
 import 'reviews_screen.dart';
 import 'notification_page.dart';
@@ -190,7 +190,7 @@ class _TechnicianDashboardState extends State<TechnicianDashboard> {
     if (!mounted) return;
     Navigator.pushAndRemoveUntil(
       context,
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      MaterialPageRoute(builder: (_) => const WelcomeScreen()),
       (_) => false,
     );
   }

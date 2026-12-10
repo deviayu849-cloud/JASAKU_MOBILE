@@ -15,7 +15,7 @@ import '../widgets/app_empty_state.dart';
 import '../widgets/app_section_header.dart';
 import '../widgets/app_stat_card.dart';
 import '../widgets/booking_card.dart';
-import 'login_screen.dart';
+import 'welcome_screen.dart';
 import 'notification_page.dart';
 import 'tax_remittance_screen.dart';
 
@@ -148,7 +148,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
     if (!mounted) return;
     Navigator.pushAndRemoveUntil(
       context,
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      MaterialPageRoute(builder: (_) => const WelcomeScreen()),
       (_) => false,
     );
   }

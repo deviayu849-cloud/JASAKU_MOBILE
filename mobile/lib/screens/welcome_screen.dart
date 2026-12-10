@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../config/app_theme.dart';
 import 'login_screen.dart';
 import 'register_screen.dart';
+import 'register_technician_screen.dart';
 
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
@@ -15,9 +16,159 @@ class WelcomeScreen extends StatelessWidget {
   }
 
   void _openRegister(BuildContext context) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const RegisterScreen()),
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        return Container(
+          decoration: BoxDecoration(
+            color: AppColors.surfaceOf(sheetContext),
+            borderRadius:
+                const BorderRadius.vertical(top: Radius.circular(20)),
+            border: Border(
+              top: BorderSide(color: AppColors.borderOf(sheetContext)),
+            ),
+          ),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.borderOf(sheetContext),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Daftar Akun JASAKU',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimaryOf(sheetContext),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Pilih jenis akun yang ingin Anda daftarkan',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textSecondaryOf(sheetContext),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _registerRoleOption(
+                  sheetContext,
+                  icon: Icons.person_outline_rounded,
+                  color: AppColors.primary,
+                  title: 'Daftar sebagai Customer',
+                  subtitle:
+                      'Pesan layanan servis AC & Gadget dari teknisi profesional',
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const RegisterScreen(),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 10),
+                _registerRoleOption(
+                  sheetContext,
+                  icon: Icons.work_outline_rounded,
+                  color: const Color(0xFFF59E0B),
+                  title: 'Daftar sebagai Teknisi',
+                  subtitle:
+                      'Bergabung sebagai mitra penyedia jasa AC & Gadget',
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const RegisterTechnicianScreen(),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _registerRoleOption(
+    BuildContext context, {
+    required IconData icon,
+    required Color color,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppColors.cardOf(context),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.borderOf(context)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: color, size: 22),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimaryOf(context),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.35,
+                      color: AppColors.textSecondaryOf(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 6),
+            Icon(
+              Icons.chevron_right_rounded,
+              color: AppColors.textMutedOf(context),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -186,17 +337,24 @@ class WelcomeScreen extends StatelessWidget {
                               child: ElevatedButton.icon(
                                 onPressed: () => _openLogin(context),
                                 icon: const Icon(Icons.event_available_rounded,
-                                    size: 17),
-                                label: const Text(
-                                  'Pesan Sekarang',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontWeight: FontWeight.w700),
+                                    size: 16),
+                                label: const FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    'Pesan Sekarang',
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
                                 ),
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: AppColors.primary,
                                   foregroundColor: Colors.white,
                                   minimumSize: const Size(0, 46),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(12),
                                   ),
@@ -208,15 +366,22 @@ class WelcomeScreen extends StatelessWidget {
                               child: OutlinedButton.icon(
                                 onPressed: () => _openRegister(context),
                                 icon: const Icon(Icons.person_add_outlined,
-                                    size: 17),
-                                label: const Text(
-                                  'Daftar Gratis',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(fontWeight: FontWeight.w600),
+                                    size: 16),
+                                label: const FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    'Daftar Gratis',
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
                                 ),
                                 style: OutlinedButton.styleFrom(
                                   minimumSize: const Size(0, 46),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10),
                                   foregroundColor:
                                       AppColors.textPrimaryOf(context),
                                   side: BorderSide(

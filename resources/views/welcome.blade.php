@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="utf-8">
@@ -49,6 +49,13 @@
         .btn-hero-primary:hover{background:linear-gradient(135deg,var(--blue-700),var(--blue-600));transform:translateY(-2px);box-shadow:0 8px 28px rgba(37,99,235,.5);color:white;}
         .btn-hero-ghost{padding:14px 32px;background:transparent;border:1px solid var(--border);border-radius:var(--radius-md);color:var(--text-secondary);font-size:15px;font-weight:600;font-family:'Inter',sans-serif;cursor:pointer;transition:var(--tr);text-decoration:none;display:inline-flex;align-items:center;gap:8px;}
         .btn-hero-ghost:hover{background:var(--bg-surface);border-color:rgba(255,255,255,.2);color:var(--text-primary);}
+        .role-modal-content{background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--radius-lg);color:var(--text-primary);box-shadow:0 20px 60px rgba(0,0,0,.55);}
+        .role-option{display:flex;align-items:center;gap:14px;padding:16px;border-radius:var(--radius-md);background:var(--bg-elevated);border:1px solid var(--border);text-decoration:none;color:var(--text-primary);transition:var(--tr);}
+        .role-option:hover{border-color:rgba(59,130,246,.5);background:rgba(37,99,235,.08);transform:translateY(-2px);color:var(--text-primary);}
+        .role-option.tech:hover{border-color:rgba(245,158,11,.55);background:rgba(245,158,11,.08);}
+        .role-icon{width:46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;}
+        .role-icon.cust{background:rgba(37,99,235,.15);color:var(--blue-400);}
+        .role-icon.tech{background:rgba(245,158,11,.15);color:#f59e0b;}
         .hero-stats{display:flex;align-items:center;justify-content:center;gap:48px;margin-top:64px;flex-wrap:wrap;}
         .stat-item{text-align:center;}
         .stat-num{font-size:32px;font-weight:800;color:var(--text-primary);letter-spacing:-1px;}
@@ -123,7 +130,7 @@
                 @else
                     <a href="{{ route('login') }}" class="nav-btn">Masuk</a>
                     @if(Route::has('register'))
-                        <a href="{{ route('register') }}" class="nav-btn cta">Daftar Gratis</a>
+                        <button type="button" class="nav-btn cta" data-bs-toggle="modal" data-bs-target="#registerRoleModal">Daftar Gratis</button>
                     @endif
                 @endauth
             @endif
@@ -146,9 +153,9 @@
                     <a href="{{ route('login') }}" class="btn-hero-primary">
                         <i class="bi bi-calendar-check"></i> Pesan Sekarang
                     </a>
-                    <a href="{{ route('register') }}" class="btn-hero-ghost">
+                    <button type="button" class="btn-hero-ghost" data-bs-toggle="modal" data-bs-target="#registerRoleModal">
                         <i class="bi bi-person-plus"></i> Daftar Gratis
-                    </a>
+                    </button>
                 @endauth
             </div>
             <div class="hero-stats">
@@ -286,6 +293,43 @@
             </div>
         </div>
     </footer>
+
+    <!-- Modal Pilih Peran Pendaftaran -->
+    @guest
+    <div class="modal fade" id="registerRoleModal" tabindex="-1" aria-labelledby="registerRoleModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content role-modal-content">
+                <div class="modal-header border-0 pb-1">
+                    <div>
+                        <h5 class="modal-title fw-bold" id="registerRoleModalLabel" style="font-size:18px;">Daftar Akun JASAKU</h5>
+                        <div style="font-size:13px;color:var(--text-secondary);">Pilih jenis akun yang ingin Anda daftarkan</div>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body pt-3 pb-4 d-flex flex-column gap-3">
+                    <a href="{{ route('register') }}" class="role-option">
+                        <div class="role-icon cust"><i class="bi bi-person"></i></div>
+                        <div class="flex-grow-1">
+                            <div class="fw-bold" style="font-size:14.5px;">Daftar sebagai Customer</div>
+                            <div style="font-size:12.5px;color:var(--text-secondary);">Pesan layanan servis AC &amp; Gadget dari teknisi profesional</div>
+                        </div>
+                        <i class="bi bi-chevron-right" style="color:var(--text-muted);"></i>
+                    </a>
+                    @if(Route::has('register.provider'))
+                    <a href="{{ route('register.provider') }}" class="role-option tech">
+                        <div class="role-icon tech"><i class="bi bi-briefcase"></i></div>
+                        <div class="flex-grow-1">
+                            <div class="fw-bold" style="font-size:14.5px;">Daftar sebagai Teknisi</div>
+                            <div style="font-size:12.5px;color:var(--text-secondary);">Bergabung sebagai mitra penyedia jasa AC &amp; Gadget</div>
+                        </div>
+                        <i class="bi bi-chevron-right" style="color:var(--text-muted);"></i>
+                    </a>
+                    @endif
+                </div>
+            </div>
+        </div>
+    </div>
+    @endguest
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>

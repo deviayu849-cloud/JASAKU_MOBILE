@@ -22,7 +22,7 @@ import 'account_security_screens.dart';
 import 'ai_chat_screen.dart';
 import 'invoice_detail_screen.dart';
 import 'payment_checkout_screen.dart';
-import 'login_screen.dart';
+import 'welcome_screen.dart';
 import 'order_page.dart';
 import 'service_catalog_page.dart';
 import 'notification_page.dart';
@@ -163,7 +163,7 @@ class _CustomerDashboardState extends State<CustomerDashboard> {
     if (!mounted) return;
     Navigator.pushAndRemoveUntil(
       context,
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      MaterialPageRoute(builder: (_) => const WelcomeScreen()),
       (_) => false,
     );
   }
