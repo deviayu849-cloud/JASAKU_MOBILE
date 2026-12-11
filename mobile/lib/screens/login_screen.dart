@@ -100,7 +100,13 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _loginWithGoogle() async {
     try {
-      final account = await GoogleSignIn(scopes: ['email']).signIn();
+      final googleSignIn = GoogleSignIn(
+        scopes: ['email'],
+        serverClientId:
+            '973984947381-p1io9gn1rqlqdfn0h1m6k0gl0jev5uuf.apps.googleusercontent.com',
+      );
+      await googleSignIn.signOut();
+      final account = await googleSignIn.signIn();
       if (account == null) return;
       final auth = await account.authentication;
       final idToken = auth.idToken;

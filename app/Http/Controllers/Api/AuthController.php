@@ -247,30 +247,20 @@ class AuthController extends Controller
         $user = User::where('email', $email)->first();
 
         if (!$user) {
-            $user = DB::transaction(function () use ($validated, $email) {
-                $createdUser = User::create([
-                    'name' => $validated['name'],
-                    'email' => $email,
-                    'password' => Hash::make('google_' . uniqid('', true)),
-                    'role' => 'customer',
-                    'provider' => 'google',
-                    'provider_id' => substr(hash('sha256', $validated['id_token']), 0, 32),
-                ]);
-
-                Customer::create([
-                    'name' => $validated['name'],
-                    'email' => $email,
-                    'phone' => '',
-                    'address' => '',
-                ]);
-
-                return $createdUser;
-            });
+            return response()->json([
+                'message' => 'Akun Google ini belum terdaftar di JASAKU. Silakan daftar terlebih dahulu.',
+            ], 404);
         }
 
         if ($user->role === 'admin') {
             return response()->json([
                 'message' => 'Akun Admin hanya dapat diakses melalui Web JASAKU, tidak bisa login di aplikasi mobile.',
+            ], 403);
+        }
+
+        if ($user->email_verified_at === null && OtpCode::where('email', $user->email)->exists()) {
+            return response()->json([
+                'message' => 'Akun Anda belum diverifikasi. Silakan selesaikan verifikasi OTP terlebih dahulu.',
             ], 403);
         }
 
