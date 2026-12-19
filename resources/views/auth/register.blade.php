@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Daftar - JASAKU | Layanan AC Profesional</title>
+    <title>Daftar - JASAKU | Layanan AC &amp; Gadget Profesional</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -92,7 +92,7 @@
             <div class="hero-side">
                 <div class="hero-eyebrow"><i class="bi bi-person-plus"></i> Bergabung dengan JASAKU</div>
                 <h1>Mulai Langkah<br><span>Lebih Nyaman</span></h1>
-                <p>Buat akun gratis untuk menikmati kemudahan pemesanan servis AC dari teknisi profesional kapan saja, di mana saja.</p>
+                <p>Buat akun gratis untuk menikmati kemudahan pemesanan servis AC dan gadget dari teknisi profesional kapan saja, di mana saja.</p>
                 <div class="feature-list">
                     <div class="feature-item">
                         <div class="feature-icon"><i class="bi bi-calendar-check"></i></div>

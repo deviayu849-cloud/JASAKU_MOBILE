@@ -252,7 +252,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           ),
                           const SizedBox(height: 10),
                           Text(
-                            'Buat akun gratis untuk menikmati kemudahan pemesanan servis AC dari teknisi profesional kapan saja, di mana saja.',
+                            'Buat akun gratis untuk menikmati kemudahan pemesanan servis AC dan gadget dari teknisi profesional kapan saja, di mana saja.',
                             style: TextStyle(
                               fontSize: 13.5,
                               height: 1.45,

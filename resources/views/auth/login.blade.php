@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Masuk - JASAKU | Layanan AC Profesional</title>
+    <title>Masuk - JASAKU | Layanan AC & Gadget Profesional</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -107,9 +107,9 @@
         <div class="auth-container">
             <!-- Hero Side -->
             <div class="hero-side">
-                <div class="hero-eyebrow"><i class="bi bi-snow"></i> Servis AC Profesional</div>
-                <h1>Udara Sejuk,<br><span>Hidup Nyaman</span></h1>
-                <p>Dapatkan layanan servis AC profesional dari teknisi berpengalaman dengan respons cepat dan harga terjangkau.</p>
+                <div class="hero-eyebrow"><i class="bi bi-tools"></i> Servis AC &amp; Gadget Profesional</div>
+                <h1>Rumah Nyaman,<br><span>Gadget Lancar</span></h1>
+                <p>Dapatkan layanan servis AC dan perbaikan gadget profesional dari teknisi berpengalaman dengan respons cepat dan harga terjangkau.</p>
                 <div class="feature-list">
                     <div class="feature-item">
                         <div class="feature-icon"><i class="bi bi-shield-check"></i></div>

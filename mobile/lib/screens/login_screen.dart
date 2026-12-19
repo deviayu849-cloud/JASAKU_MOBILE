@@ -343,12 +343,12 @@ class _LoginScreenState extends State<LoginScreen> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.ac_unit_rounded,
+                                Icon(Icons.build_rounded,
                                     size: 13,
                                     color: AppColors.brandBlue(context)),
                                 const SizedBox(width: 6),
                                 Text(
-                                  'SERVIS AC PROFESIONAL',
+                                  'SERVIS AC & GADGET PROFESIONAL',
                                   style: TextStyle(
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w700,
@@ -371,9 +371,9 @@ class _LoginScreenState extends State<LoginScreen> {
                               color: AppColors.textPrimaryOf(context),
                             ),
                             children: const [
-                              TextSpan(text: 'Udara Sejuk,\n'),
+                              TextSpan(text: 'Rumah Nyaman,\n'),
                               TextSpan(
-                                text: 'Hidup Nyaman',
+                                text: 'Gadget Lancar',
                                 style: TextStyle(color: AppColors.blue400),
                               ),
                             ],
@@ -381,7 +381,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          'Dapatkan layanan servis AC profesional dari teknisi berpengalaman dengan respons cepat dan harga terjangkau.',
+                          'Dapatkan layanan servis AC dan perbaikan gadget profesional dari teknisi berpengalaman dengan respons cepat dan harga terjangkau.',
                           style: TextStyle(
                             fontSize: 13.5,
                             height: 1.45,
